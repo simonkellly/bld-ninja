@@ -15,6 +15,7 @@ test("connection state can be applied to the app puzzle when the library uses a 
 		subscribe: () => ({ unsubscribe: () => undefined }),
 	};
 	const cube = {
+		device: { id: "test-cube", name: "Test cube" },
 		events: {
 			state: {
 				subscribe(listener: (event: CubeStateEvent) => void) {

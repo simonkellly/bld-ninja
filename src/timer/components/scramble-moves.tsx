@@ -9,7 +9,7 @@ export default function ScrambleMoves() {
   const scrambleMoves = scramble.split(' ');
   const scrambleIndex = useStore(TimerStore, state => state.scrambleIdx);
 
-  const solveType = useStore(SessionStore, state => state.activeSession.type);
+  const solveType = useStore(SessionStore, state => state.activeSession?.type);
   const hasParity = useStore(TimerStore, state => state.originalScramble.split(' ').filter(s => s.length === 1 || s[1] !== '2').length % 2) === 1;
 
   return (

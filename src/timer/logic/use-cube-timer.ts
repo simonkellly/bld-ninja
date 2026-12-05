@@ -1,7 +1,7 @@
 import { useStore } from '@tanstack/react-store';
 import { randomScrambleForEvent } from 'cubing/scramble';
 import { type CubeMoveEvent, interpolateMoves, now } from 'btcube-web';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStopwatch } from 'react-use-precision-timer';
 import {
   adjustScramble,
@@ -12,12 +12,13 @@ import { CubeStore, refreshCube } from '@/lib/cube/smart-cube';
 import { shouldIgnoreEvent } from '@/lib/ui/keyboard';
 import { TimerStore } from './timer-store';
 import { SessionStore } from './session-store';
-import { timerDb } from './timer-db';
+import { isFaceTurn, timerDb } from './timer-db';
 import { processNewSolve } from '../cube/solve-analysis';
+import { haptics } from '@/lib/platform';
 
 
 const TIMER_STATES = ['INACTIVE', 'HOLDING_DOWN', 'ACTIVE', 'FINISHING'] as const;
-type TimerState = (typeof TIMER_STATES)[number];
+export type TimerState = (typeof TIMER_STATES)[number];
 
 export const HOLD_DOWN_TIME = 300;
 
@@ -129,16 +130,30 @@ export default function useCubeTimer() {
 
   const state = useRef<TimerState>('INACTIVE');
   const moves = useRef<CubeMoveEvent[]>([]);
+  // Reactive mirrors of the refs for touch UIs (the desktop reads the ref).
+  const [phase, setPhase] = useState<TimerState>('INACTIVE');
+  const [memoTime, setMemoTime] = useState<number | null>(null);
+  const [moveCount, setMoveCount] = useState(0);
+  const [analyzing, setAnalyzing] = useState(false);
+  const readyTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const setState = useCallback((next: TimerState) => {
+    state.current = next;
+    setPhase(next);
+  }, []);
 
   const cube = useStore(CubeStore, state => state.cube);
 
   const startSolve = useCallback(() => {
     moves.current = [];
+    setMemoTime(null);
+    setMoveCount(0);
   }, []);
 
   const activeSession = useStore(SessionStore, state => state.activeSession);
 
   const finishSolve = useCallback(async () => {
+    if (!activeSession) return;
     const endTime = stopwatch.getElapsedRunningTime();
 
     const cube = CubeStore.state.cube;
@@ -150,14 +165,12 @@ export default function useCubeTimer() {
       }
     }
 
-    const solutionMoves = interpolateMoves(moves.current);
-
-    let solveMoves = solutionMoves.map(move => ({
-      move: move.move,
-      timestamp: move.cubeTimestamp!,
-    }))
+    const solveMoves = interpolateMoves(moves.current).flatMap(({ move, cubeTimestamp }) =>
+      isFaceTurn(move) && cubeTimestamp !== undefined ? [{ move, timestamp: cubeTimestamp }] : []
+    );
 
     const nowTime = now();
+    setAnalyzing(true);
     const solve = {
       sessionId: activeSession.id ?? -1,
       timestamp: Date.now(),
@@ -166,14 +179,18 @@ export default function useCubeTimer() {
       solveTime: endTime,
       execTime: moves.current[0]?.localTimestamp ? (nowTime - moves.current[0].localTimestamp) : undefined,
       finishTimestamp: nowTime,
-      moves: solveMoves as Parameters<typeof processNewSolve>[0]['moves'],
+      moves: solveMoves,
     };
 
-    const processedSolve = await processNewSolve(solve);
+    try {
+      const processedSolve = await processNewSolve(solve);
 
-    newScramble();
+      newScramble();
 
-    await timerDb.solves.add(processedSolve);
+      await timerDb.solves.add(processedSolve);
+    } finally {
+      setAnalyzing(false);
+    }
   }, [stopwatch, activeSession]);
 
   const updateStateFromSpaceBar = useCallback(
@@ -181,35 +198,49 @@ export default function useCubeTimer() {
       const currentState = state.current;
       if (currentState === 'INACTIVE') {
         if (holdingDown) {
-          state.current = 'HOLDING_DOWN';
+          setState('HOLDING_DOWN');
           stopwatch.start();
+          clearTimeout(readyTimeout.current);
+          readyTimeout.current = setTimeout(() => {
+            if (state.current === 'HOLDING_DOWN') void haptics.tap();
+          }, HOLD_DOWN_TIME);
         }
       } else if (currentState === 'HOLDING_DOWN') {
         if (!holdingDown) {
           const currentTime = stopwatch.getElapsedRunningTime();
+          clearTimeout(readyTimeout.current);
           if (currentTime < HOLD_DOWN_TIME) {
-            state.current = 'INACTIVE';
+            setState('INACTIVE');
             stopwatch.stop();
           } else {
-            state.current = 'ACTIVE';
+            setState('ACTIVE');
             stopwatch.start();
             startSolve();
+            void haptics.firm();
           }
         }
       } else if (currentState === 'ACTIVE') {
         if (holdingDown) {
-          state.current = 'FINISHING';
+          setState('FINISHING');
           stopwatch.pause();
+          void haptics.success();
           finishSolve();
         }
       } else if (currentState === 'FINISHING') {
         if (!holdingDown) {
-          state.current = 'INACTIVE';
+          setState('INACTIVE');
         }
       }
     },
-    [stopwatch, startSolve, finishSolve]
+    [stopwatch, startSolve, finishSolve, setState]
   );
+
+  /** Abandons the current attempt without saving it (Escape on desktop). */
+  const cancel = useCallback(() => {
+    clearTimeout(readyTimeout.current);
+    stopwatch.stop();
+    setState('INACTIVE');
+  }, [stopwatch, setState]);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -233,8 +264,7 @@ export default function useCubeTimer() {
       if (ev.key === 'Escape') {
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        stopwatch.stop();
-          state.current = 'INACTIVE';
+        cancel();
       }
     };
 
@@ -256,21 +286,25 @@ export default function useCubeTimer() {
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
     };
-  }, [stopwatch, updateStateFromSpaceBar]);
-
-  let steps = -1;
+  }, [stopwatch, updateStateFromSpaceBar, cancel]);
 
   useEffect(() => {
+    let lastStep = -1;
     const subscription = cube?.events.moves.subscribe(
       (event: CubeMoveEvent) => {
-        console.log(event.step);
-        if (steps !== -1 && !(steps == 255 && event.step == 0) && (event.step ?? 0) - 1 !== steps) {
-          console.error('step mismatch', event.step, steps);
+        const step = event.step ?? 0;
+        const wrapped = lastStep === 255 && step === 0;
+        if (lastStep !== -1 && !wrapped && step - 1 !== lastStep) {
+          console.error('step mismatch', event.step, lastStep);
         }
-        steps = event.step ?? 0;
+        lastStep = step;
 
         if (stopwatch.isRunning()) {
           moves.current.push(event);
+          if (state.current === 'ACTIVE') {
+            if (moves.current.length === 1) setMemoTime(stopwatch.getElapsedRunningTime());
+            setMoveCount(moves.current.length);
+          }
           return;
         }
         processScramblingMove(event);
@@ -292,8 +326,17 @@ export default function useCubeTimer() {
     newScramble();
   }, []);
 
+  useEffect(() => () => clearTimeout(readyTimeout.current), []);
+
   return {
     stopwatch,
     state,
+    phase,
+    memoTime,
+    moveCount,
+    analyzing,
+    /** Touch equivalent of holding / releasing the space bar. */
+    press: updateStateFromSpaceBar,
+    cancel,
   };
 }

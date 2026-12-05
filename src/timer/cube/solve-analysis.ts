@@ -9,8 +9,9 @@ import type { Solve } from "@/timer/logic/timer-db";
 import { KPattern } from "cubing/kpuzzle";
 import { extractAlgs, makeAlgToComm, removeRotations } from "@/timer/cube/solution-parser";
 import { Alg } from "cubing/alg";
-import type { Comm, AnalysisResult } from "@/timer/logic/timer-db";
+import type { Comm, AnalysisResult, DnfReason } from "@/timer/logic/timer-db";
 import { experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
+import { explainDnf } from "@/timer/cube/dnf-detection";
 
 type AnalysisCandidate = Omit<Solve, 'solveState' | 'analysis'>;
 
@@ -88,7 +89,7 @@ type AnyMove = {
 
 async function standardAnalysis(solve: AnalysisCandidate, additionalMoves: MoveAddition[]) {
   const puzzle = await cube3x3x3.kpuzzle();
-  const combinedSolution = [...solve.moves] as AnyMove[];
+  const combinedSolution: AnyMove[] = [...solve.moves];
 
   for (const [move, idx] of additionalMoves) {
     const subMoves = move.split(' ');
@@ -113,7 +114,7 @@ async function standardAnalysis(solve: AnalysisCandidate, additionalMoves: MoveA
   const newAlgs = await extractAlgs(rotationlessSolution.map(s => s.move), true);
   const parsedSolution = newAlgs.map(s => makeAlgToComm(s, puzzle));
 
-  const durations = [] as number[];
+  const durations: number[] = [];
   let currentTime = rotationlessSolution.find(s => s.timestamp > 0)?.timestamp ?? 0;
   for (let i = 0; i < parsedSolution.length; i++) {
     const alg = parsedSolution[i];
@@ -123,8 +124,7 @@ async function standardAnalysis(solve: AnalysisCandidate, additionalMoves: MoveA
       endingTimestamp = rotationlessSolution[moveIdx].timestamp;
       moveIdx++;
     }
-    
-    // If we couldn't find a valid timestamp, use the current time as fallback
+
     if (endingTimestamp === -1) {
       endingTimestamp = currentTime;
     }
@@ -134,27 +134,10 @@ async function standardAnalysis(solve: AnalysisCandidate, additionalMoves: MoveA
     currentTime = endingTimestamp;
   }
 
-  const comms: Comm[] = parsedSolution.map((alg, algIndex) => {
-    const type = alg[1];
-    const startIdx = alg[2];
-    const algStr = alg[0];
-
-    // Find the end index for this alg (start of next alg or end of solution)
-    const nextStartIdx = algIndex < parsedSolution.length - 1 
-      ? parsedSolution[algIndex + 1][2] 
-      : rotationlessSolution.length;
-
-    // Check from startIdx to the next startIdx in the rotationlessSolution
-    // if any move has a timestamp of -1 then mark the issue as 'One Move'
-    let hasOneMove = false;
-    const algMoves = rotationlessSolution.slice(startIdx, nextStartIdx);
-    
-    for (const move of algMoves) {
-      if (move.timestamp === -1) {
-        hasOneMove = true;
-        break;
-      }
-    }
+  const comms: Comm[] = parsedSolution.map(([algStr, type, startIdx], algIndex) => {
+    const nextStartIdx = parsedSolution[algIndex + 1]?.[2] ?? rotationlessSolution.length;
+    // Moves inserted by the one-move check have no timestamp.
+    const hasOneMove = rotationlessSolution.slice(startIdx, nextStartIdx).some(move => move.timestamp === -1);
 
     return {
       alg: algStr,
@@ -162,12 +145,11 @@ async function standardAnalysis(solve: AnalysisCandidate, additionalMoves: MoveA
       type,
       startIdx,
       duration: durations[algIndex],
-    } as Comm;
+    };
   });
 
-  return {
-    algs: comms,
-  } as AnalysisResult;
+  const result: AnalysisResult = { algs: comms };
+  return result;
 }
 
 function checkInverse(scramble: KPattern, algs: Comm[]) {
@@ -433,44 +415,35 @@ async function analyseSolve(solve: AnalysisCandidate): Promise<Solve> {
     }
   }
 
-  const standardAnalysisResult = await standardAnalysis(solve, []);
-
-  const algOrder = checkAlgOrder(scramblePattern, standardAnalysisResult.algs);
-  if (algOrder) {
-    const algs = standardAnalysisResult.algs;
-    algs[algOrder.idx].issue = 'Alg Order';
-    return {
-      ...solve,
-      solveState: 'DNF',
-      analysis: {
-        ...standardAnalysisResult,
-        dnfReason: 'Alg Order',
-      }
-    };
-  }
-
-  const inverse = checkInverse(scramblePattern, standardAnalysisResult.algs);
-  if (inverse) {
-    const algs = standardAnalysisResult.algs;
-    algs[inverse.idx].issue = 'Inverse';
-    return {
-      ...solve,
-      solveState: 'DNF',
-      analysis: {
-        ...standardAnalysisResult,
-        dnfReason: 'Inverse',
-      }
-    };
-  }
-
-  return {
+  const analysis = await standardAnalysis(solve, []);
+  const { algs } = analysis;
+  const dnf = (dnfReason: DnfReason, dnfDetails?: string[]): Solve => ({
     ...solve,
     solveState: 'DNF',
-    analysis: {
-      ...await standardAnalysis(solve, []),
-      dnfReason: 'Unknown',
-    }
-  };
+    analysis: { ...analysis, dnfReason, dnfDetails },
+  });
+
+  const algOrder = checkAlgOrder(scramblePattern, algs);
+  if (algOrder) {
+    algs[algOrder.idx].issue = 'Alg Order';
+    return dnf('Alg Order');
+  }
+
+  const inverse = checkInverse(scramblePattern, algs);
+  if (inverse) {
+    algs[inverse.idx].issue = 'Inverse';
+    return dnf('Inverse');
+  }
+
+  const explanation = explainDnf(
+    scrambleTransformation,
+    algs.map(alg => ({ transformation: puzzle.algToTransformation(alg.alg), type: alg.type }))
+  );
+  if (!explanation) return dnf('Unknown');
+  for (const [idx, issue] of explanation.algIssues) {
+    if (algs[idx].issue === 'NONE') algs[idx].issue = issue;
+  }
+  return dnf(explanation.reason, explanation.details);
 }
 
 export async function processNewSolve(rawSolve: AnalysisCandidate): Promise<Solve> {

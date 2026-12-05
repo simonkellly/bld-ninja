@@ -1,7 +1,14 @@
 import { Store } from '@tanstack/react-store';
 import { KPattern, type KPuzzle } from 'cubing/kpuzzle';
 import { cube3x3x3 } from 'cubing/puzzles';
-import { connectSmartCube, type CubeInfoEvent, type CubeMoveEvent, type SmartCube } from 'btcube-web';
+import {
+  connectSmartCube,
+  type ConnectOptions,
+  type CubeInfoEvent,
+  type CubeMoveEvent,
+  type SmartCube,
+} from 'btcube-web';
+import { readStorage, writeStorage } from '@/lib/storage';
 
 export type CubeStoreType = {
   cube?: SmartCube | null;
@@ -10,10 +17,11 @@ export type CubeStoreType = {
   puzzle?: KPuzzle;
   info?: {
     battery?: number;
+    charging?: boolean;
   }
 };
 
-export const CubeStore = new Store({} as CubeStoreType);
+export const CubeStore = new Store<CubeStoreType>({});
 const puzzleReady = cube3x3x3.kpuzzle();
 
 let connecting = false;
@@ -24,19 +32,13 @@ function clearConnection() {
   CubeStore.setState(() => ({}));
 }
 
-function handleMoveEvent(event: CubeMoveEvent) {
-  CubeStore.setState(state => {
-    let lastMoves = state.lastMoves ?? [];
-    lastMoves = [...lastMoves, event];
-    if (lastMoves.length > 256) {
-      lastMoves = lastMoves.slice(-256);
-    }
+const MAX_LAST_MOVES = 256;
 
-    return {
-      ...state,
-      lastMoves,
-    };
-  });
+function handleMoveEvent(event: CubeMoveEvent) {
+  CubeStore.setState(state => ({
+    ...state,
+    lastMoves: [...(state.lastMoves ?? []), event].slice(-MAX_LAST_MOVES),
+  }));
 }
 
 function handleInfoEvent(ev: CubeInfoEvent) {
@@ -46,6 +48,7 @@ function handleInfoEvent(ev: CubeInfoEvent) {
       info: {
         ...state.info,
         battery: ev.battery,
+        charging: ev.charging,
       },
     }));
   }
@@ -86,38 +89,81 @@ export async function refreshCube(cube: SmartCube, onMove: (event: CubeMoveEvent
   }
 }
 
-export const connect = async () => {
-  if (connecting) return;
-  const conn = CubeStore.state.cube;
+const MAC_STORAGE_KEY = 'bldninja.cubeMacs';
+const LAST_CUBE_STORAGE_KEY = 'bldninja.lastCube';
 
-  if (conn) {
-    clearConnection();
-    await conn.commands.disconnect();
-  } else {
-    connecting = true;
-    try {
-      const newConn = await connectSmartCube({
-        requestMacAddress: async device => window.prompt(`Bluetooth MAC for ${device.name ?? 'cube'}`),
-      });
-      const puzzle = await puzzleReady;
-      CubeStore.setState(() => ({ cube: newConn, lastMoves: [] }));
-      subscriptions.push(
-        newConn.events.state.subscribe(({ pattern }) => {
-          CubeStore.setState(state => ({
-            ...state,
-            puzzle,
-            kpattern: new KPattern(puzzle, pattern.patternData),
-          }));
-        }),
-        newConn.events.info.subscribe(handleInfoEvent),
-        newConn.events.moves.subscribe(handleMoveEvent),
-      );
-      const connectionSubscription = newConn.events.connection?.subscribe(({ type }) => {
-        if (type === 'disconnected' && CubeStore.state.cube === newConn) clearConnection();
-      });
-      if (connectionSubscription) subscriptions.push(connectionSubscription);
-    } finally {
-      connecting = false;
-    }
+type LastCube = { id: string; name?: string };
+
+const savedMacs = () => readStorage<Record<string, string>>(MAC_STORAGE_KEY, {});
+
+function savedMacFor(device: BluetoothDevice) {
+  const macs = savedMacs();
+  return macs[device.id] ?? (device.name ? macs[device.name] : undefined) ?? null;
+}
+
+function rememberCube({ device, macAddress }: SmartCube) {
+  if (macAddress) {
+    const macs = savedMacs();
+    macs[device.id] = macAddress;
+    if (device.name) macs[device.name] = macAddress;
+    writeStorage(MAC_STORAGE_KEY, macs);
   }
-};
+  writeStorage(LAST_CUBE_STORAGE_KEY, { id: device.id, name: device.name } satisfies LastCube);
+}
+
+export function getLastCube() {
+  return readStorage<LastCube | null>(LAST_CUBE_STORAGE_KEY, null);
+}
+
+export function isConnecting() {
+  return connecting;
+}
+
+export async function disconnect() {
+  const conn = CubeStore.state.cube;
+  if (!conn) return;
+  clearConnection();
+  await conn.commands.disconnect();
+}
+
+export type CubeConnectOptions = Pick<
+  ConnectOptions,
+  'device' | 'requestMacAddress' | 'onProgress' | 'signal'
+>;
+
+/**
+ * Without a `device` the browser's Web Bluetooth chooser is used; the iOS app
+ * passes a native device from its own picker.
+ */
+export async function connect(options: CubeConnectOptions = {}) {
+  if (connecting || CubeStore.state.cube) return;
+
+  connecting = true;
+  try {
+    const newConn = await connectSmartCube({
+      requestMacAddress: async device => window.prompt(`Bluetooth MAC for ${device.name ?? 'cube'}`),
+      getSavedMacAddress: async device => savedMacFor(device),
+      ...options,
+    });
+    const puzzle = await puzzleReady;
+    CubeStore.setState(() => ({ cube: newConn, lastMoves: [] }));
+    subscriptions.push(
+      newConn.events.state.subscribe(({ pattern }) => {
+        CubeStore.setState(state => ({
+          ...state,
+          puzzle,
+          kpattern: new KPattern(puzzle, pattern.patternData),
+        }));
+      }),
+      newConn.events.info.subscribe(handleInfoEvent),
+      newConn.events.moves.subscribe(handleMoveEvent),
+    );
+    const connectionSubscription = newConn.events.connection?.subscribe(({ type }) => {
+      if (type === 'disconnected' && CubeStore.state.cube === newConn) clearConnection();
+    });
+    if (connectionSubscription) subscriptions.push(connectionSubscription);
+    rememberCube(newConn);
+  } finally {
+    connecting = false;
+  }
+}

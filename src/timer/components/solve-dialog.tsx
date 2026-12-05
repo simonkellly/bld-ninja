@@ -19,26 +19,16 @@ import {
   Tooltip 
 } from "@heroui/react";
 import DrawScramble from "@/components/shared/draw-scramble";
-import { convertTimeToText } from "./results-table";
 import type { Solve } from "../logic/timer-db";
 import { timerDb } from "../logic/timer-db";
-import { processNewSolve } from "../cube/solve-analysis";
+import { formatSolveTime, getDisplayTime } from "../logic/stats";
+import { reanalyseSolve, reconUrl, solutionString } from "../logic/solve-actions";
 
 interface SolveDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   solveId: number | null;
   solveIndex: number;
-}
-
-function getDisplayTime(solve: Solve): string {
-  if (solve.solveState === 'DNF') {
-    return `DNF(${convertTimeToText(solve.solveTime)})`;
-  } else if (solve.solveState === 'PLUS_TWO') {
-    return `${convertTimeToText(solve.solveTime + 2000)}+`;
-  } else {
-    return convertTimeToText(solve.solveTime);
-  }
 }
 
 function AlgTable({ solve }: { solve: Solve }) {
@@ -60,7 +50,7 @@ function AlgTable({ solve }: { solve: Solve }) {
         <TableColumn>Type</TableColumn>
       </TableHeader>
       <TableBody>
-        {solve.analysis.algs.map((alg: any, index: number) => (
+        {solve.analysis.algs.map((alg, index) => (
           <TableRow key={index}>
             <TableCell className="text-sm">
               {alg.duration ? `${(alg.duration / 1000).toFixed(2)}s` : '-'}
@@ -110,25 +100,8 @@ export default function SolveDialog({ isOpen, onOpenChange, solveId, solveIndex 
     }
   };
 
-  const handleReanalyze = async () => {
-    if (solve.id) {
-      const reanalyzed = await processNewSolve(solve);
-      
-      await timerDb.solves.update(solve.id, {
-        solveState: reanalyzed.solveState,
-        analysis: reanalyzed.analysis
-      });
-    }
-  };
-
-  const solutionStr = solve.moves.map((m: any) => m.move).join(' ');
-  const twistyUrl = `https://alg.cubing.net/?${new URLSearchParams({
-    setup: solve.scramble,
-    alg: solve.analysis?.algs?.map((a: any) => `${a.alg} // ${a.type}`).join('\n') || solutionStr,
-  }).toString()}`;
-
-  const execTime = solve.execTime ? convertTimeToText(solve.execTime) : undefined;
-  const memoTime = solve.execTime ? convertTimeToText(solve.solveTime - solve.execTime) : undefined;
+  const execTime = solve.execTime ? formatSolveTime(solve.execTime) : undefined;
+  const memoTime = solve.execTime ? formatSolveTime(solve.solveTime - solve.execTime) : undefined;
   const totalTime = getDisplayTime(solve);
 
   return (
@@ -167,7 +140,7 @@ export default function SolveDialog({ isOpen, onOpenChange, solveId, solveIndex 
                 <CardBody>
                   <h5 className="text-sm font-medium mb-2">Solved</h5>
                   <DrawScramble
-                    scramble={solve.scramble + ' ' + solutionStr}
+                    scramble={`${solve.scramble} ${solutionString(solve)}`}
                     className="w-full h-32"
                   />
                 </CardBody>
@@ -178,6 +151,9 @@ export default function SolveDialog({ isOpen, onOpenChange, solveId, solveIndex 
                 <p className="text-danger-800 font-medium">
                   DNF Reason: {solve.analysis.dnfReason}
                 </p>
+                {solve.analysis.dnfDetails?.map((detail, idx) => (
+                  <p key={idx} className="text-danger-700 text-sm mt-1">{detail}</p>
+                ))}
               </div>
             )}
             <div>
@@ -190,14 +166,14 @@ export default function SolveDialog({ isOpen, onOpenChange, solveId, solveIndex 
           <Button color="danger" variant="faded" onPress={handleDelete}>
             Delete
           </Button>
-          <Button color="secondary" variant="faded" onPress={handleReanalyze}>
+          <Button color="secondary" variant="faded" onPress={() => void reanalyseSolve(solve)}>
             Re-analyze
           </Button>
           <Button 
             variant="faded"
             color="primary" 
             as="a" 
-            href={twistyUrl} 
+            href={reconUrl(solve)} 
             target="_blank" 
             rel="noopener noreferrer"
           >

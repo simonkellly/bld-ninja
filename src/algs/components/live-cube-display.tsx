@@ -8,7 +8,7 @@ import { MoveStore } from "../logic/use-alg-trainer";
 import { useStore } from "@tanstack/react-store";
 import type { CubeMoveEvent } from "btcube-web";
 
-function DrawLiveMoves({
+export function DrawLiveMoves({
   className,
   moves,
 }: {

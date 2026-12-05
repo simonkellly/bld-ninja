@@ -144,18 +144,18 @@ export function convertToSliceMoves(moves: string[]) {
   // S = F' B z
   // E = U D' y'
 
-  const opposite = {
+  const opposite: Record<string, string> = {
     U: 'D',
     D: 'U',
     F: 'B',
     B: 'F',
     R: 'L',
     L: 'R',
-  } as Record<string, string>;
+  };
 
   const newMoves: string[] = [];
 
-  let lastMove = null as string | null;
+  let lastMove: string | null = null;
   moves.forEach(move => {
     if (!lastMove) {
       lastMove = move;
@@ -470,8 +470,6 @@ export async function extractAlgs(
   });
 
   const extractedAlgs = [...mappedComms, ...inverseAlgs];
-  
-  // Optimize consecutive algorithms by combining them when they can form single commutators
   return await optimizeConsecutiveAlgs(extractedAlgs);
 }
 
@@ -558,42 +556,35 @@ function tryCombineAlgs(
   alg2: ExtractedAlg,
   puzzle: KPuzzle
 ): ExtractedAlg | null {
-  // Don't combine if either algorithm is Unknown type
   if (alg1[1] === 'Unknown' || alg2[1] === 'Unknown') {
     return null;
   }
 
-  // Combine the algorithms to check the result type
   const combinedAlgString = `${alg1[0]} ${alg2[0]}`;
   const simplifiedCombined = simplify(combinedAlgString);
-  
-  // Check what type the combined algorithm is
+
   const transformation = puzzle.algToTransformation(simplifiedCombined);
   const [isEdge, isCorner, is2E2C, isTwist, isFlip] = checkTransformationIsAlg(transformation);
   
   if (!isEdge && !isCorner && !is2E2C && !isTwist && !isFlip) {
-    return null; // Combined alg is not a valid algorithm type
+    return null;
   }
 
-  // SPECIAL CASE: If the combination results in a twist/flip, convert each algorithm 
-  // to a commutator separately and concatenate them (higher priority than standard combining)
+  // A twist or flip reads best as the two commutators side by side.
   if (isTwist || isFlip) {
     const comm1 = makeAlgToComm(alg1, puzzle);
     const comm2 = makeAlgToComm(alg2, puzzle);
-    
-    // Only proceed if both commutators were successfully generated (contain a comma)
+
     if (comm1[0].includes(',') && comm2[0].includes(',')) {
       const combinedCommutators = `${comm1[0]} ${comm2[0]}`;
       return [combinedCommutators, isTwist ? 'Twist' : 'Flip', alg1[2]];
     }
   }
 
-  // STANDARD LOGIC: Both algorithms must be the same type to be combinable for single commutator
   if (alg1[1] !== alg2[1]) {
     return null;
   }
 
-  // Determine the algorithm type
   let algType: AlgType;
   if (isEdge) algType = 'Edge';
   else if (isCorner) algType = 'Corner';
@@ -602,53 +593,27 @@ function tryCombineAlgs(
   else if (is2E2C) algType = '2E2C';
   else return null;
 
-  // The resulting algorithm type must match the input algorithm types
   if (algType !== alg1[1]) {
     return null;
   }
 
-  // Try to convert to commutator notation
   const tempAlg: ExtractedAlg = [simplifiedCombined.toString(), algType, alg1[2]];
-  const commResult = makeAlgToComm(tempAlg, puzzle);
-  
-  // Check if we got a valid single commutator
-  const commString = commResult[0];
-  
-  // A single commutator should:
-  // 1. Contain a comma (indicating successful conversion)
-  // 2. Not contain multiple bracket pairs (indicating multiple commutators)
-  // 3. Actually be shorter or more elegant than the original combination
-  
+  const [commString] = makeAlgToComm(tempAlg, puzzle);
   if (!commString.includes(',')) {
-    return null; // Failed to find commutator
+    return null;
   }
-  
-  // Count bracket pairs to ensure it's a single commutator
+
   const openBrackets = (commString.match(/\[/g) || []).length;
   const closeBrackets = (commString.match(/\]/g) || []).length;
-  
-  // Should have exactly one pair of main brackets for a single commutator
-  // Allow for nested structures like [R, [U, R']]
   if (openBrackets !== closeBrackets || openBrackets === 0) {
     return null;
   }
-  
-  // Check if the commutator representation is actually beneficial
-  // (shorter or same length but more readable)
-  const originalLength = alg1[0].length + alg2[0].length + 1; // +1 for space
-  const commLength = commString.length;
-  
-  if (commLength <= originalLength * 1.2) { // Allow 20% longer if it's a proper commutator
-    return [commString, algType, alg1[2]];
-  }
-  
-  return null;
+
+  // A commutator is worth up to 20% more characters than the two algs written out.
+  const originalLength = alg1[0].length + alg2[0].length + 1;
+  return commString.length <= originalLength * 1.2 ? [commString, algType, alg1[2]] : null;
 }
 
-/**
- * Optimizes a list of extracted algorithms by combining consecutive pairs
- * that can form single commutators
- */
 export async function optimizeConsecutiveAlgs(
   algs: ExtractedAlg[]
 ): Promise<ExtractedAlg[]> {
@@ -659,24 +624,9 @@ export async function optimizeConsecutiveAlgs(
   let i = 0;
 
   while (i < algs.length) {
-    if (i === algs.length - 1) {
-      // Last algorithm, just add it
-      optimized.push(algs[i]);
-      break;
-    }
-
-    // Try to combine current and next algorithm
-    const combined = tryCombineAlgs(algs[i], algs[i + 1], puzzle);
-    
-    if (combined) {
-      // Successfully combined, add the result and skip the next algorithm
-      optimized.push(combined);
-      i += 2;
-    } else {
-      // Couldn't combine, add the current algorithm and move to next
-      optimized.push(algs[i]);
-      i += 1;
-    }
+    const combined = i + 1 < algs.length ? tryCombineAlgs(algs[i], algs[i + 1], puzzle) : null;
+    optimized.push(combined ?? algs[i]);
+    i += combined ? 2 : 1;
   }
 
   return optimized;

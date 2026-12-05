@@ -1,27 +1,42 @@
 import { Store } from "@tanstack/react-store";
-import { ALG_SETS, getAlgs, type Alg } from "@/algs/logic/algs";
+import { ALG_SETS, getAlgs, type Alg, type AlgSet } from "@/algs/logic/algs";
+import { isCaseSelected, pickSlowCases, algCaseKey } from "@/algs/logic/alg-stats";
+import { persistStore, readStorage } from "@/lib/storage";
 
 type AlgStore = {
   currentAlgs: Alg[] | null;
   currentAlgIdx: number;
   retries: number;
-  currentSet: (typeof ALG_SETS)[number];
+  currentSet: AlgSet;
   selectedCases: string[];
   trainInverses: boolean;
   chunkSize: number;
   algs: Alg[];
 }
 
+const SETTINGS_KEY = 'bldninja.algs.settings';
+
+type PersistedSettings = Pick<AlgStore, 'currentSet' | 'selectedCases' | 'trainInverses' | 'chunkSize'>;
+
+const saved = readStorage<Partial<PersistedSettings>>(SETTINGS_KEY, {});
+
 export const AlgStore = new Store<AlgStore>({
   currentAlgs: null,
   currentAlgIdx: 0,
   retries: 0,
-  currentSet: ALG_SETS[0],
-  selectedCases: [],
-  trainInverses: true,
-  chunkSize: 4,
+  currentSet: ALG_SETS.find(set => set === saved.currentSet) ?? ALG_SETS[0],
+  selectedCases: Array.isArray(saved.selectedCases) ? saved.selectedCases : [],
+  trainInverses: saved.trainInverses ?? true,
+  chunkSize: saved.chunkSize ?? 4,
   algs: [],
 });
+
+persistStore(AlgStore, SETTINGS_KEY, ({ currentSet, selectedCases, trainInverses, chunkSize }): PersistedSettings => ({
+  currentSet,
+  selectedCases,
+  trainInverses,
+  chunkSize,
+}));
 
 export async function getAlgsForState() {
   const startSet = AlgStore.state.currentSet;
@@ -32,25 +47,26 @@ export async function getAlgsForState() {
 
 getAlgsForState();
 
-export function setCurrentSet(set: (typeof ALG_SETS)[number]) {
+export function setCurrentSet(set: AlgSet) {
   AlgStore.setState((prev) => ({ ...prev, currentSet: set, algs: [] }));
   getAlgsForState();
 }
 
-export function nextAlgs() {
-  const storeState = AlgStore.state;
-  if (storeState.selectedCases.length === 0 || storeState.algs.length === 0) {
-    AlgStore.setState((prev) => ({ ...prev, currentAlgs: null, currentAlgIdx: 0, retries: 0 }));
-    return;
-  }
-
-  const validCases = storeState.algs.filter(a => storeState.selectedCases.includes(a.case.first) || (storeState.trainInverses && storeState.selectedCases.includes(a.case.second)));
-  if (validCases.length === 0) {
-    AlgStore.setState((prev) => ({ ...prev, currentAlgs: null, currentAlgIdx: 0, retries: 0 }));
-    return;
-  }
-
-  const randomIndices = Array.from({ length: storeState.chunkSize }, () => Math.floor(Math.random() * validCases.length));
-  const currentAlgs = randomIndices.map(i => validCases[i]);
+function startAlgs(currentAlgs: Alg[] | null) {
   AlgStore.setState((prev) => ({ ...prev, currentAlgs, currentAlgIdx: 0, retries: 0 }));
+}
+
+export function nextAlgs() {
+  const { algs, selectedCases, trainInverses, chunkSize } = AlgStore.state;
+  const validCases = algs.filter(alg => isCaseSelected(algCaseKey(alg), selectedCases, trainInverses));
+  if (selectedCases.length === 0 || validCases.length === 0) {
+    startAlgs(null);
+    return;
+  }
+  startAlgs(Array.from({ length: chunkSize }, () => validCases[Math.floor(Math.random() * validCases.length)]));
+}
+
+export function trainSlowCases(rankedCases: [string, number][]) {
+  const { algs, chunkSize } = AlgStore.state;
+  startAlgs(pickSlowCases(rankedCases, algs, chunkSize));
 }

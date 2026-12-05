@@ -14,9 +14,11 @@ import { HOLD_DOWN_TIME } from '@/timer/logic/use-cube-timer';
 import { useEffect } from 'react';
 import { useState } from 'react';
 import { setup as setupSessions } from '@/timer/logic/session-store';
+import { layoutSwitch } from '@/lib/layout-switch';
+import TimerScreen from '@/mobile/screens/timer-screen';
 
 export const Route = createFileRoute('/timer')({
-  component: Timer,
+  component: layoutSwitch(TimerScreen, DesktopTimer),
 });
 
 function RenderTime(cubeTimer: ReturnType<typeof useCubeTimer>) {
@@ -61,7 +63,7 @@ async function prepare(callback: (status: boolean) => void) {
   callback(true);
 }
 
-function Timer() {
+function DesktopTimer() {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {

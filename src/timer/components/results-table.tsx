@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ResultsStore } from "../logic/result-store";
 import type { Solve } from "../logic/timer-db";
 import SolveDialog from "./solve-dialog";
+import { calculateMo3, getListTime } from "../logic/stats";
 
 interface ResultData {
   id: number;
@@ -20,52 +21,15 @@ const columns = [
   { key: "reason", label: "Reason" },
 ];
 
-export function convertTimeToText(time: number, plusTwo: boolean = false) {
-  if (time == -1) return 'DNF';
-
-  let adjustedTime = time + (plusTwo ? 2000 : 0);
-  const minutes = Math.floor(adjustedTime / 60000);
-  const seconds = Math.floor((adjustedTime % 60000) / 1000);
-  const hundredths = Math.floor((adjustedTime % 1000) / 10);
-
-  let res = minutes > 0 ? `${minutes}:` : '';
-  res += `${seconds < 10 && minutes > 0 ? '0' : ''}${seconds}.`;
-  res += `${hundredths < 10 ? '0' : ''}${hundredths}`;
-
-  if (plusTwo) {
-    res += '+';
-  }
-
-  return res;
-}
-
-function calculateMo3(solves: Solve[], currentIndex: number): string {
-  if (currentIndex < 2) return "-";
-  
-  const lastThree = solves.slice(currentIndex - 2, currentIndex + 1);
-  
-  if (lastThree.some(solve => solve.solveState === 'DNF')) return "DNF";
-  
-  const average = lastThree.reduce(
-    (sum, solve) =>
-      sum + (solve.solveState === 'PLUS_TWO' ? solve.solveTime + 200 : solve.solveTime),
-    0) / lastThree.length;
-  return convertTimeToText(average);
-}
-
-function getReasonText(solve: Solve): string {
-  return solve.analysis?.dnfReason ?? '';
-}
-
 function processResults(results: Solve[]): ResultData[] {
   return results.map((_, displayIndex) => {
     const actualIndex = results.length - 1 - displayIndex;
     const result = results[actualIndex];
     return {
       id: (actualIndex + 1),
-      time: result.solveState === 'DNF' ? 'DNF' : convertTimeToText(result.solveTime, result.solveState === 'PLUS_TWO'),
+      time: getListTime(result),
       mo3: calculateMo3(results, actualIndex),
-      reason: getReasonText(result),
+      reason: result.analysis?.dnfReason ?? '',
     };
   });
 }

@@ -9,11 +9,16 @@ import { shouldIgnoreEvent } from "@/lib/ui/keyboard";
 import { algDb, type AlgAttempt } from "@/algs/logic/alg-db";
 import { addToast } from "@heroui/react";
 import { Store } from "@tanstack/react-store";
+import { persistStore, readStorage } from "@/lib/storage";
 
-export const MoveStore = new Store({
-  showMoves: false,
-  moves: [] as CubeMoveEvent[],
+const SHOW_MOVES_KEY = 'bldninja.algs.showMoves';
+
+export const MoveStore = new Store<{ showMoves: boolean; moves: CubeMoveEvent[] }>({
+  showMoves: readStorage(SHOW_MOVES_KEY, false),
+  moves: [],
 })
+
+persistStore(MoveStore, SHOW_MOVES_KEY, state => state.showMoves);
 
 function checkIdentical(t1: KTransformation, t2: KTransformation) {
   const c1 = t1.transformationData['CORNERS'];
@@ -130,6 +135,11 @@ async function processCubeMovesQueue(nextMoves: CubeMoveEvent[]) {
   }
 }
 
+export function retryAlg() {
+  MoveStore.setState((prev) => ({ ...prev, moves: [] }));
+  AlgStore.setState((prev) => ({ ...prev, retries: prev.retries + 1 }));
+}
+
 export function useAlgTrainer() {
   const cube = useStore(CubeStore, state => state.cube);
 
@@ -167,8 +177,7 @@ export function useAlgTrainer() {
 
     switch (ev.key) {
       case " ":
-        MoveStore.setState((prev) => ({ ...prev, moves: [] }));
-        AlgStore.setState((prev) => ({ ...prev, retries: prev.retries + 1 }));
+        retryAlg();
         break;
       case "Enter":
         nextAlgs();

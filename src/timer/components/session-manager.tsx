@@ -1,29 +1,28 @@
 import { Button, ButtonGroup, Divider, ModalBody, Modal, ModalContent, ModalFooter, Popover, PopoverContent, PopoverTrigger, useDisclosure, ModalHeader, Input, Select, SelectItem } from "@heroui/react";
-import { SessionStore, createSession, setActiveSession, deleteSession, archiveSession } from "../logic/session-store";
+import { SessionStore, createSession, setActiveSession, deleteSession, archiveSession, isArchiveSession, isReservedSessionName } from "../logic/session-store";
 import { useStore } from "@tanstack/react-store";
 import { Check, Trash, Plus, Archive } from "lucide-react";
 import { useState } from "react";
-
-const TIMER_MODES = ['3BLD', 'Edges', 'Corners'] as const;
+import { TIMER_MODES, type Session, type TimerMode } from "../logic/timer-db";
 
 function CreateSessionModal({ isOpen, onOpenChange }: { isOpen: boolean, onOpenChange: (open: boolean) => void }) {
   const [sessionName, setSessionName] = useState("");
-  const [sessionType, setSessionType] = useState<string>("3BLD");
+  const [sessionType, setSessionType] = useState<TimerMode>("3BLD");
   const [isCreating, setIsCreating] = useState(false);
+  const hasArchiveInName = isReservedSessionName(sessionName);
+  const isFormValid = sessionName.trim().length > 0 && !hasArchiveInName;
 
   const handleCreate = async () => {
-    if (!sessionName.trim()) return;
-    if (sessionName.trim().toLowerCase().includes('archive')) return;
+    if (!isFormValid) return;
     
     setIsCreating(true);
     try {
       await createSession({
         name: sessionName.trim(),
-        type: sessionType as typeof TIMER_MODES[number],
+        type: sessionType,
         lastUsed: Date.now(),
       });
       
-      // Reset form and close modal
       setSessionName("");
       setSessionType("3BLD");
       onOpenChange(false);
@@ -34,8 +33,6 @@ function CreateSessionModal({ isOpen, onOpenChange }: { isOpen: boolean, onOpenC
     }
   };
 
-  const isFormValid = sessionName.trim().length > 0 && !sessionName.trim().toLowerCase().includes('archive');
-  const hasArchiveInName = sessionName.trim().toLowerCase().includes('archive');
 
   return (
     <Modal isOpen={isOpen} placement="top-center" onOpenChange={onOpenChange}>
@@ -61,8 +58,8 @@ function CreateSessionModal({ isOpen, onOpenChange }: { isOpen: boolean, onOpenC
                  variant="bordered"
                  selectedKeys={[sessionType]}
                  onSelectionChange={(keys) => {
-                   const selected = Array.from(keys)[0] as string;
-                   setSessionType(selected);
+                   const selected = TIMER_MODES.find(mode => keys !== 'all' && keys.has(mode));
+                   if (selected) setSessionType(selected);
                  }}
                  isRequired
                >
@@ -100,13 +97,15 @@ export default function SessionManager() {
 
   const { isOpen: isCreateOpen, onOpen: onCreateOpen, onOpenChange: onCreateOpenChange } = useDisclosure();
 
-  const handleSwitchSession = (session: any) => {
+  if (!currentSession) return null;
+
+  const handleSwitchSession = (session: Session) => {
     if (session.id !== currentSession.id) {
       setActiveSession(session);
     }
   };
 
-  const handleDeleteSession = (session: any) => {
+  const handleDeleteSession = (session: Session) => {
     deleteSession(session);
   };
 
@@ -136,7 +135,7 @@ export default function SessionManager() {
                   isIconOnly
                   color="secondary"
                   onPress={() => archiveSession(session)}
-                  isDisabled={session.name.includes('Archive')}
+                  isDisabled={isArchiveSession(session)}
                 >
                   <Archive className="w-4 h-4" />
                 </Button>

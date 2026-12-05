@@ -4,15 +4,7 @@ import { cube3x3x3 } from 'cubing/puzzles';
 import { experimentalSolve3x3x3IgnoringCenters } from 'cubing/search';
 import { removeRotations } from '@/timer/cube/solution-parser';
 
-// Possible Rotations
-// none
-// Thinking of axes
-// [UD] -> null, y, y2, y'
-// [DU] -> z2, z2 y, z2 y2, z2 y'
-// [FB] -> x, x y, x y2, x y'
-// [BF] -> x', x' y, x' y2, x' y'
-// [RL] -> z, z y, z y2, z y'
-// [LR] -> z', z' y, z' y2, z' y'
+// Every whole-cube orientation except the starting one, grouped by the face that ends up on U.
 export const possibleRotations = [
   'y',
   'y2',
@@ -39,7 +31,7 @@ export const possibleRotations = [
   "z' y'",
 ];
 
-const moveForRotation = {
+const moveForRotation: Record<string, string> = {
   x: 'L',
   y: 'D',
   z: 'B',
@@ -52,7 +44,7 @@ export function solveRotation(rotation: string) {
   for (const rotation of rotations) {
     const isPrime = rotation.endsWith("'");
     const isDouble = rotation.endsWith('2');
-    const move = moveForRotation[rotation[0] as keyof typeof moveForRotation];
+    const move = moveForRotation[rotation[0]];
     if (isPrime) {
       moves.push(move);
     } else if (isDouble) {

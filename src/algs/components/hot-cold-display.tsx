@@ -1,87 +1,26 @@
 import { Card, CardHeader, CardBody, Button } from "@heroui/react";
-import { useStore } from "@tanstack/react-store";
-import { AlgStore } from "../logic/alg-store";
-import { useLiveQuery } from "dexie-react-hooks";
-import { algDb } from "../logic/alg-db";
-import { useMemo } from "react";
-
-
+import { trainSlowCases } from "../logic/alg-store";
+import { useRankedCases } from "../logic/use-alg-stats";
 
 // Development flag: true for median, false for fastest time
 const USE_MEDIAN = true;
 
 export default function HotColdDisplay() {
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-  const selectedCases = useStore(AlgStore, state => state.selectedCases);
-  const trainInverses = useStore(AlgStore, state => state.trainInverses);
-  const attempts = useLiveQuery(() => algDb.algAttempts.where("set").equals(currentSet).toArray(), [currentSet]);
+  const sortedCases = useRankedCases(USE_MEDIAN);
 
-  const filteredAttempts = useMemo(() => {
-    if (!attempts) return [];
-    
-    if (selectedCases.length === 0) return attempts;
-    
-    return attempts.filter(att => 
-      selectedCases.includes(att.case[0]) || 
-      (trainInverses && selectedCases.includes(att.case[1]))
-    );
-  }, [attempts, selectedCases, trainInverses]);
-
-  const caseMedians = useMemo(() => {
-    if (!filteredAttempts) return {};
-    const grouped = filteredAttempts.reduce((acc, att) => {
-      if (!acc[att.case]) acc[att.case] = [];
-      acc[att.case].push(att.time);
-      return acc;
-    }, {} as Record<string, number[]>);
-    const results: Record<string, number> = {};
-    for (const cas in grouped) {
-      const times = grouped[cas].sort((a, b) => a - b);
-      const len = times.length;
-      if (len === 0) continue;
-      let value;
-      if (USE_MEDIAN) {
-        if (len % 2 === 1) {
-          value = times[Math.floor(len / 2)];
-        } else {
-          value = (times[len / 2 - 1] + times[len / 2]) / 2;
-        }
-      } else {
-        value = times[0];
-      }
-      results[cas] = value / 1000;
-    }
-    return results;
-  }, [filteredAttempts]);
-
-  const sortedCases = useMemo(() => {
-    return Object.entries(caseMedians).sort((a, b) => a[1] - b[1]);
-  }, [caseMedians]);
-
-  const hottest = sortedCases.slice(0, 4);
-  const coldest = sortedCases.slice(-4).reverse();
-
-  if (!attempts || sortedCases.length === 0) {
+  if (sortedCases.length === 0) {
     return <Card><CardBody>No data yet</CardBody></Card>;
   }
 
-  const trainCases = () => {
-    const chunkSize = AlgStore.state.chunkSize;
-    const cases = sortedCases.slice(-8).map(([cas]) => cas);
-    const randomIndices = Array.from({ length: chunkSize }, () => Math.floor(Math.random() * cases.length));
-    const algs = AlgStore.state.algs;
-    const algCases = cases.map(cas => algs.find(a => a.case.first === cas[0] && a.case.second === cas[1])).filter(a => a !== undefined);
-    const currentAlgs = randomIndices.map(i => algCases[i]);
-
-    AlgStore.setState((prev) => ({ ...prev, currentAlgs: currentAlgs, currentAlgIdx: 0, retries: 0 }));
-  }
+  const hottest = sortedCases.slice(0, 4);
+  const coldest = sortedCases.slice(-4).reverse();
 
   return (
     <Card className="w-full">
       <CardHeader className="grid grid-cols-2 gap-4 text-2xl font-bold">
         <h3 className="mr-auto">Fast</h3>
         <div className="flex flex-row gap-4">
-          <Button size="md" variant="bordered" onPress={trainCases} className="font-bold">
+          <Button size="md" variant="bordered" onPress={() => trainSlowCases(sortedCases)} className="font-bold">
             Train Slow
           </Button>
         </div>

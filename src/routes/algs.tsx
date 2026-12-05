@@ -7,9 +7,11 @@ import { useStore } from '@tanstack/react-store';
 import ResultsDisplay from '@/algs/components/results-display';
 import StatDisplay from '@/algs/components/stat-display';
 import HotColdDisplay from '@/algs/components/hot-cold-display';
+import { layoutSwitch } from '@/lib/layout-switch';
+import TrainerScreen from '@/mobile/screens/trainer-screen';
 
 export const Route = createFileRoute('/algs')({
-  component: Algs,
+  component: layoutSwitch(TrainerScreen, DesktopAlgs),
 })
 
 function Sidebar() {
@@ -45,7 +47,7 @@ function AlgDisplay() {
   ))
 }
 
-function Algs() {
+function DesktopAlgs() {
   return (
     <div className="px-4 pb-4 h-full w-full relative flex">
       <Sidebar />

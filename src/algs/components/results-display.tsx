@@ -1,62 +1,25 @@
-import { AlgStore } from "@/algs/logic/alg-store";
 import { algDb } from "@/algs/logic/alg-db";
-import { useStore } from "@tanstack/react-store";
-import { useLiveQuery } from "dexie-react-hooks";
-import { Button, Card, CardBody, CardHeader, Chip, cn, ScrollShadow } from "@heroui/react";
+import { useSetAttempts } from "@/algs/logic/use-alg-stats";
+import { Button, Card, CardBody, CardHeader, Chip, ScrollShadow } from "@heroui/react";
 import { Trash } from "lucide-react";
 
-const colors = {
-  dark: {
-    '0.5': 'text-green-500',
-    '0.6': 'text-green-600',
-    '0.7': 'text-green-700',
-    '0.8': 'text-green-800',
-    '0.9': 'text-green-900',
-    '1.0': 'text-green-950',
-    '1.1': 'text-orange-950',
-    '1.2': 'text-orange-900',
-    '1.3': 'text-red-800',
-    '1.4': 'text-red-700',
-    '1.5': 'text-red-600',
-  },
-  light: {
-    '0.5': 'dark:text-green-400',
-    '0.7': 'dark:text-green-300',
-    '0.9': 'dark:text-green-200',
-    '1.0': 'dark:text-green-100',
-    '1.1': 'dark:text-orange-200',
-    '1.2': 'dark:text-orange-300',
-    '1.5': 'dark:text-red-600',
-  }
-}
+const TIME_COLORS: [maxSeconds: number, className: string][] = [
+  [0.5, 'text-green-500 dark:text-green-400'],
+  [0.7, 'text-green-700 dark:text-green-300'],
+  [0.9, 'text-green-900 dark:text-green-200'],
+  [1.0, 'text-green-950 dark:text-green-100'],
+  [1.1, 'text-orange-950 dark:text-orange-200'],
+  [1.2, 'text-orange-900 dark:text-orange-300'],
+  [1.5, 'text-red-600 dark:text-red-600'],
+];
 
-function getTimeColor(timeInSeconds: number) {
-  const lightColor = colors.light;
-  const darkColor = colors.dark;
-
-  for (const colorKey in lightColor) {
-    const threshold = parseFloat(colorKey);
-    if (timeInSeconds < threshold) {
-      return {
-        light: lightColor[colorKey as keyof typeof lightColor],
-        dark: darkColor[colorKey as keyof typeof darkColor]
-      };
-    }
-  }
-  
-  const lastKey = Object.keys(lightColor).pop() as keyof typeof lightColor;
-  return {
-    light: lightColor[lastKey],
-    dark: darkColor[lastKey]
-  };
+function getTimeColor(seconds: number) {
+  const [, className] = TIME_COLORS.find(([maxSeconds]) => seconds < maxSeconds) ?? TIME_COLORS[TIME_COLORS.length - 1];
+  return className;
 }
 
 function ResultsList() {
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-  const results = useLiveQuery(() => 
-    algDb.algAttempts.where("set").equals(currentSet).sortBy("timestamp"), 
-    [currentSet]
-  );
+  const results = useSetAttempts();
 
   return (
     <>
@@ -64,12 +27,11 @@ function ResultsList() {
         <div className="flex flex-col gap-2 font-medium font-mono">
           {results?.slice(-20)?.map((result) => {
             const timeInSeconds = result.time / 1000;
-            const colorClass = getTimeColor(timeInSeconds);
             
             return (
               <div key={result.id} className="flex items-center justify-between">
                 <Chip
-                  className={cn(colorClass.dark, colorClass.light)}
+                  className={getTimeColor(timeInSeconds)}
                   variant="faded"
                   size="md"
                 >
@@ -100,11 +62,7 @@ function ResultsList() {
 }
 
 export default function ResultsDisplay() {  
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-  const results = useLiveQuery(() => 
-    algDb.algAttempts.where("set").equals(currentSet).sortBy("timestamp"), 
-    [currentSet]
-  );
+  const results = useSetAttempts();
 
   return (
     <Card>

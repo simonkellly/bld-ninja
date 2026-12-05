@@ -4,7 +4,9 @@ import { defineConfig } from "vite";
 import path from "path";
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 // https://vite.dev/config/
-export default defineConfig({
+// `vite build --mode ios` produces relative asset URLs for the Capacitor app;
+// the default build keeps the GitHub Pages base path.
+export default defineConfig(({ mode }) => ({
     plugins: [
         react(),
         tailwindcss(),
@@ -24,5 +26,5 @@ export default defineConfig({
             "@": path.resolve(__dirname, "./src"),
         },
     },
-    base: '/bld-ninja/'
-});
+    base: mode === 'ios' ? './' : '/bld-ninja/',
+}));

@@ -1,4 +1,6 @@
 import TopBar from '@/components/layout/top-bar'
+import { useIsMobile } from '@/lib/platform'
+import MobileShell from '@/mobile/shell'
 import { HeroUIProvider, ToastProvider } from '@heroui/react'
 import { createRootRoute, Outlet, useRouter, type NavigateOptions, type ToOptions } from '@tanstack/react-router'
 
@@ -11,6 +13,7 @@ declare module "@react-types/shared" {
 
 function Root() {
   const router = useRouter();
+  const isMobile = useIsMobile();
 
   return (
     <HeroUIProvider
@@ -18,9 +21,17 @@ function Root() {
       useHref={(to) => router.buildLocation({to}).href}
       className='text-foreground bg-background h-dvh flex flex-col'
     >
-      <ToastProvider placement='top-center' />
-      <TopBar />
-      <Outlet />
+      {isMobile ? (
+        <MobileShell>
+          <Outlet />
+        </MobileShell>
+      ) : (
+        <>
+          <ToastProvider placement='top-center' />
+          <TopBar />
+          <Outlet />
+        </>
+      )}
     </HeroUIProvider>
   )
 }

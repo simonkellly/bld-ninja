@@ -15,11 +15,10 @@ async function extractComm(alg: string[]) {
   return extracted.map(a => makeAlgToComm(a, puzzle));
 }
 
-// Helper function to adapt the old API to the new API
 async function analyseSolveString(scramble: string, solution: string) {
   const moves = solution.split(' ').map((move, index) => ({
     move: move.trim() as any, // The Move type is more restrictive but this is for testing
-    timestamp: index * 100, // Mock timestamps
+    timestamp: index * 100,
   }));
 
   const mockSolve: Omit<Solve, 'solveState' | 'analysis'> = {
@@ -27,7 +26,7 @@ async function analyseSolveString(scramble: string, solution: string) {
     timestamp: Date.now(),
     mode: '3BLD' as const,
     scramble,
-    solveTime: 10000, // Mock solve time
+    solveTime: 10000,
     finishTimestamp: Date.now(),
     moves,
   };

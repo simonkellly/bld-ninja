@@ -1,4 +1,5 @@
 import * as Alg from 'cubing/alg';
+import { readStorage, writeStorage } from '@/lib/storage';
 
 const SHEET_ID = '1NEYh8MeTqHwnwA4s_CAYBGWU76pqdlutxR0SA2hNZKk';
 export const SHEET_NAME = 'UFR Corners';
@@ -109,8 +110,19 @@ export default class AlgSheet {
 
 export async function fetchGoogleSheet(sheetName: string): Promise<AlgSheet> {
   const apiURL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${sheetName}`;
-  const sheetReq = await fetch(apiURL);
-  const sheetData = await sheetReq.text();
+  const cacheKey = `bldninja.sheet.${sheetName}`;
+  let sheetData: string;
+  try {
+    const sheetReq = await fetch(apiURL);
+    if (!sheetReq.ok) throw new Error(`Sheet request failed (${sheetReq.status})`);
+    sheetData = await sheetReq.text();
+    writeStorage(cacheKey, sheetData);
+  } catch (error) {
+    // Fall back to the last copy so the trainer works offline.
+    const cached = readStorage<string | null>(cacheKey, null);
+    if (!cached) throw error;
+    sheetData = cached;
+  }
 
   const sheetTrimmed = sheetData
     .split('\n', 2)[1]

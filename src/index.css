@@ -6,3 +6,34 @@
 body {
   overscroll-behavior: none;
 }
+
+.mobile-app {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-full {
+  height: calc(100dvh - max(env(safe-area-inset-top), 12px) - 8px);
+  max-height: none;
+}
+
+.sheet-auto {
+  max-height: 88dvh;
+}
+
+/* Inside the iOS app: behave like a native app rather than a web page */
+html.native-app,
+html.native-app body {
+  height: 100%;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.native-app input,
+html.native-app textarea,
+html.native-app .select-text {
+  -webkit-user-select: text;
+  user-select: text;
+}

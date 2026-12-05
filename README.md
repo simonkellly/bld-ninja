@@ -27,8 +27,7 @@ Check it out [here](https://simonkellly.github.io/bld-ninja/)
 - [X] Reconstruction export
 - [X] Fully featured alg trainer
 
-This tool is only made to work with the Qiyi smart cube (QYSC), and is based on the [qysc-web](https://github.com/simonkellly/qysc-web) library.
-Previously this tool supported gan cubes, but having switched to the inexpensive qiyi option myself, I think this is a reasonable change.
+Smart cube support comes from the [btcube-web](https://github.com/simonkellly/btcube-web) library (QiYi, GAN and MoYu cubes).
 
 ## Development
 
@@ -58,3 +57,34 @@ To run tests:
 ```bash
 bun test
 ```
+
+## iOS app
+
+Safari has no Web Bluetooth, so the iOS version is a native app built with [Capacitor](https://capacitorjs.com).
+It runs the same React code in a native shell and talks to the cube through CoreBluetooth
+([@capacitor-community/bluetooth-le](https://github.com/capacitor-community/bluetooth-le)).
+`src/lib/cube/native-bluetooth.ts` adapts that plugin to the slice of the Web Bluetooth API that btcube-web uses,
+so cube protocols, scramble tracking and solve analysis are shared with the website.
+
+On phones (the iOS app, or any browser narrower than 768px) the app uses a touch layout in `src/mobile`:
+a tab bar (Timer, Solves, Trainer, Insights), a full-screen hold-to-start / tap-to-stop timer that keeps the screen awake,
+and bottom sheets for the cube connection, sessions and trainer setup. The desktop layout is unchanged.
+
+Requirements: macOS with Xcode 16 or newer (an Apple developer account is needed to install on a device).
+
+```bash
+bun install
+bun run ios:sync   # build the web bundle with relative paths and copy it into ios/
+bun run ios:open   # open the Xcode project, pick your team under Signing, then Run
+```
+
+`bun run ios:run` builds, syncs and launches on a connected device or simulator.
+Bluetooth only works on a real device, not in the simulator.
+
+Notes:
+
+- The app keeps its own data (solves, sessions, alg attempts) on the device; it is not shared with the website.
+- Cubes are found with the in-app scanner. QiYi cubes derive their MAC address from their name, GAN and MoYu cubes
+  advertise it; if a cube doesn't, the app asks for it once and remembers it.
+- The last cube reconnects automatically when the app launches or returns to the foreground.
+

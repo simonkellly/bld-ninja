@@ -3,13 +3,32 @@ import { timerDb, type Session } from './timer-db';
 
 interface SessionStore {
   sessions: Session[];
-  activeSession: Session;
+  /** Undefined until `setup` has loaded the sessions. */
+  activeSession: Session | undefined;
 }
 
-export const SessionStore = new Store({} as SessionStore);
+export const SessionStore = new Store<SessionStore>({ sessions: [], activeSession: undefined });
 
-export async function setup() {
-  const sessions = await timerDb.sessions.toArray();
+export const isArchiveSession = (session: Session) => session.name.includes('Archive');
+
+/** Archive sessions are created by archiving, so other names may not mention it. */
+export const isReservedSessionName = (name: string) => name.trim().toLowerCase().includes('archive');
+
+const mostRecentlyUsed = (sessions: Session[]) =>
+  sessions.reduce((latest, session) => ((session.lastUsed ?? -Infinity) > (latest.lastUsed ?? -Infinity) ? session : latest));
+
+let pendingSetup: Promise<void> | undefined;
+
+/** Loads sessions, creating the default one on first launch. Concurrent callers share one run. */
+export function setup() {
+  pendingSetup ??= loadSessions().finally(() => {
+    pendingSetup = undefined;
+  });
+  return pendingSetup;
+}
+
+async function loadSessions() {
+  let sessions = await timerDb.sessions.toArray();
 
   if (sessions.length === 0) {
     const defaultSession: Session = {
@@ -18,21 +37,12 @@ export async function setup() {
       lastUsed: Date.now(),
     };
     await timerDb.sessions.add(defaultSession);
-    await setup();
-    return;
+    sessions = await timerDb.sessions.toArray();
   }
-
-  const activeSession = sessions.reduce<Session>(
-    (max, session) =>
-      (session.lastUsed ?? -Infinity) > (max.lastUsed ?? -Infinity)
-        ? session
-        : max,
-    sessions[0]
-  );
 
   SessionStore.setState(() => ({
     sessions,
-    activeSession,
+    activeSession: mostRecentlyUsed(sessions),
   }));
 }
 
@@ -46,9 +56,10 @@ export function setActiveSession(session: Session) {
   }));
 }
 
-export function createSession(session: Session) {
+export async function createSession(session: Session) {
   session.lastUsed = Date.now();
-  timerDb.sessions.add(session);
+  // Solves recorded straight away need the new session's id.
+  session.id = await timerDb.sessions.add(session);
   SessionStore.setState(state => ({
     ...state,
     activeSession: session,
@@ -62,41 +73,17 @@ export function deleteSession(session: Session) {
   timerDb.sessions.delete(session.id);
   timerDb.solves.where('sessionId').equals(session.id).delete();
   
-  SessionStore.setState(state => {
-    const remainingSessions = state.sessions.filter(s => s.id !== session.id);
-    
-    // If we're deleting the active session, switch to another one
-    let newActiveSession = state.activeSession;
-    if (state.activeSession.id === session.id && remainingSessions.length > 0) {
-      // Switch to the most recently used session
-      newActiveSession = remainingSessions.reduce<Session>(
-        (max, s) =>
-          (s.lastUsed ?? -Infinity) > (max.lastUsed ?? -Infinity) ? s : max,
-        remainingSessions[0]
-      );
-      
-      // Update the last used time for the new active session
-      if (newActiveSession.id) {
-        timerDb.sessions.update(newActiveSession.id, { lastUsed: Date.now() });
-        newActiveSession.lastUsed = Date.now();
-      }
-    }
-    
-    return {
-      ...state,
-      sessions: remainingSessions,
-      activeSession: newActiveSession,
-    };
-  });
+  const sessions = SessionStore.state.sessions.filter(s => s.id !== session.id);
+  SessionStore.setState(state => ({ ...state, sessions }));
+  if (SessionStore.state.activeSession?.id === session.id && sessions.length > 0) {
+    setActiveSession(mostRecentlyUsed(sessions));
+  }
 }
 
 export async function archiveSession(session: Session) {
   if (!session.id) return;
 
-  // Don't allow archiving sessions that are already archive sessions
-  if (session.name.includes('Archive')) {
-    return;
-  }
+  if (isArchiveSession(session)) return;
 
   const archiveSession = SessionStore.state.sessions.find(s => s.type === session.type && s.name === `${session.type} Archive`);
   let archiveSessionId = archiveSession?.id;
@@ -115,9 +102,10 @@ export async function archiveSession(session: Session) {
   });
 
   const sessions = await timerDb.sessions.toArray();
+  const activeArchive = sessions.find(s => s.id === archiveSessionId) ?? sessions[0];
   SessionStore.setState(state => ({
     ...state,
-    activeSession: archiveSession!,
+    activeSession: activeArchive,
     sessions,
   }));
 }

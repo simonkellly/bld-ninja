@@ -77,7 +77,10 @@ export default function CaseSettings() {
       <Select
         aria-label="Select the alg set"
         selectedKeys={[currentSet]}
-        onChange={(change) => setCurrentSet(change.target.value as (typeof ALG_SETS)[number])} isRequired>
+        onChange={(change) => {
+          const set = ALG_SETS.find(set => set === change.target.value);
+          if (set) setCurrentSet(set);
+        }} isRequired>
           {ALG_SETS.map((set) => (
           <SelectItem key={set}>
             {set}

@@ -1,4 +1,4 @@
-import { connect, reset, CubeStore } from "@/lib/cube/smart-cube";
+import { connect, disconnect, reset, CubeStore } from "@/lib/cube/smart-cube";
 import type { NavbarProps } from "@heroui/react";
 import {
   Navbar,
@@ -78,7 +78,7 @@ function CubeButton() {
               className="text-danger" 
               color="danger"
               startContent={<Power className="h-4 w-4" />}
-              onPress={handleConnect}
+              onPress={() => void disconnect()}
             >
               Disconnect
             </DropdownItem>

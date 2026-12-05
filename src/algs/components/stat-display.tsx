@@ -12,80 +12,17 @@ import {
   SelectItem,
 } from "@heroui/react";
 import { useState } from "react";
-import { useStore } from "@tanstack/react-store";
-import { AlgStore } from "@/algs/logic/alg-store";
-import { useLiveQuery } from "dexie-react-hooks";
-import { algDb } from "../logic/alg-db";
+import { SPEED_CATEGORIES, SPEED_RANGES, type SpeedRange } from "../logic/alg-stats";
+import { useSpeedStats } from "../logic/use-alg-stats";
 
 export default function StatDisplay() {
-  const [timeRange, setTimeRange] = useState("all-time");
-  
+  const [timeRange, setTimeRange] = useState<SpeedRange>("all-time");
+
   const color = "success";
-  const categories = ["<0.7s", "<1s", "<1.3s", "1.3s+", "No results"];
 
-  const algs = useStore(AlgStore, state => state.algs);
-  const inverse = useStore(AlgStore, state => state.trainInverses);
-  const selected = useStore(AlgStore, state => state.selectedCases);
-  const currentSet = useStore(AlgStore, state => state.currentSet);
+  const { hasData, chartData, average: minTimeAverage } = useSpeedStats(timeRange);
 
-  const minTimestamp = (() => {
-    const now = Date.now();
-    switch (timeRange) {
-      case "last-day":
-        return now - (24 * 60 * 60 * 1000)
-      case "last-month":
-        return now - (30 * 24 * 60 * 60 * 1000);
-      case "all-time":
-      default:
-        return 0;
-    }
-  })();
-  
-  const validCases = algs.filter(alg => selected.includes(alg.case.first) || (inverse && selected.includes(alg.case.second)));
-  const allCases = validCases.length > 0 ? validCases : algs;
-
-  const results = useLiveQuery(() =>
-    algDb.algAttempts
-      .where("set").equals(currentSet)
-      .and(x => x.timestamp > minTimestamp)
-      .and(x => selected.length > 0 ? (selected.includes(x.case[0]) || (inverse && selected.includes(x.case[1]))) : true)
-      .toArray(), [currentSet, minTimestamp, selected, inverse]);
-
-  const minCaseTime = (results || []).reduce((acc, attempt) => {
-    const caseKey = attempt.case
-    if (!acc[caseKey] || attempt.time < acc[caseKey]) {
-      acc[caseKey] = attempt.time;
-    }
-    return acc;
-  }, {} as Record<string, number>);
-
-  const boundaries = [0, 700, 1000, 1300, Infinity];
-  const caseMinsInRange = boundaries.slice(1).map((boundary, index) => {
-    const prevBoundary = boundaries[index];
-    return Object.values(minCaseTime).filter(time => time >= prevBoundary && time < boundary).length;
-  });
-
-  const casesWithNoResults = allCases.length - Object.keys(minCaseTime).length;
-
-  // Log cases with no results
-  const casesWithResults = new Set(Object.keys(minCaseTime));
-  const casesWithoutResults = allCases.filter(alg => {
-    const caseKey = alg.case.first + alg.case.second;
-    return !casesWithResults.has(caseKey);
-  });
-  
-  if (casesWithoutResults.length > 0) {
-    console.log("Cases with no results:", casesWithoutResults.map(alg => alg.case.first + alg.case.second));
-  }
-
-  const chartData = categories.map((category, index) => ({
-    name: category,
-    value: index < caseMinsInRange.length ? (caseMinsInRange[index] || 0) : casesWithNoResults
-  }));
-  
-  const minTimeAverage = Object.values(minCaseTime).reduce((acc, time) => acc + time, 0) / (1000 * Object.values(minCaseTime).length) ;
-
-  if (!results || results.length === 0) {
+  if (!hasData) {
     return (
       <Card>
         <CardHeader>
@@ -103,7 +40,7 @@ export default function StatDisplay() {
           aria-label="Time range"
           className="w-24"
           selectedKeys={[timeRange]}
-          onSelectionChange={(keys) => setTimeRange(keys.currentKey ?? "all-time")}
+          onSelectionChange={(keys) => setTimeRange(SPEED_RANGES.find(range => range === keys.currentKey) ?? "all-time")}
           listboxProps={{
             itemClasses: {
               title: "text-tiny",
@@ -131,7 +68,7 @@ export default function StatDisplay() {
                   {payload?.map((p, index) => {
                     const name = p.name;
                     const value = p.value;
-                    const category = categories.find((c) => c.toLowerCase() === name) ?? name;
+                    const category = SPEED_CATEGORIES.find((c) => c.toLowerCase() === name) ?? name;
 
                     return (
                       <div key={`${index}-${name}`} className="flex w-full items-center gap-x-2">
@@ -167,7 +104,7 @@ export default function StatDisplay() {
               {chartData.map((_, index) => (
                 <Cell
                   key={`cell-${index}`}
-                  fill={index === categories.length - 1 
+                  fill={index === SPEED_CATEGORIES.length - 1 
                     ? "hsl(var(--heroui-default-300))" 
                     : `hsl(var(--heroui-${color}-${(index + 1) * 200}))`
                   }
@@ -185,12 +122,12 @@ export default function StatDisplay() {
         </div>
 
         <div className="flex flex-col justify-center gap-0.5 py-1 text-medium text-default-500 lg:py-0">
-          {categories.map((category, index) => (
+          {SPEED_CATEGORIES.map((category, index) => (
             <div key={index} className="flex items-center gap-2">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{
-                  backgroundColor: index === categories.length - 1 
+                  backgroundColor: index === SPEED_CATEGORIES.length - 1 
                     ? "hsl(var(--heroui-default-300))" 
                     : `hsl(var(--heroui-${color}-${(index + 1) * 200}))`,
                 }}
