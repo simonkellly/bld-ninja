@@ -83,3 +83,14 @@ export function speedDistribution(attempts: AlgAttempt[], algs: Alg[], selected:
     average: times.reduce((sum, time) => sum + time, 0) / (1000 * times.length),
   };
 }
+
+/** Each case's median over its most recent `count` attempts, in milliseconds. */
+export function recentMedians(attempts: AlgAttempt[], count = 10) {
+  const recent = new Map<string, number[]>();
+  for (const attempt of [...attempts].sort((a, b) => b.timestamp - a.timestamp)) {
+    const times = recent.get(attempt.case) ?? [];
+    if (times.length < count) times.push(attempt.time);
+    recent.set(attempt.case, times);
+  }
+  return new Map([...recent].map(([caseKey, times]) => [caseKey, median([...times].sort((a, b) => a - b))]));
+}

@@ -37,3 +37,31 @@ html.native-app .select-text {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* Stack: motion for the game's overlays */
+@keyframes stack-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes stack-pop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: none; } }
+@keyframes stack-tick { 0% { transform: scale(1.18); opacity: 0.6; } 100% { transform: none; opacity: 1; } }
+@keyframes stack-count { 0% { transform: scale(1.5); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(0.9); opacity: 0.85; } }
+@keyframes stack-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stack-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes stack-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.stack-rise { animation: stack-rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stack-pop { animation: stack-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.stack-tick { animation: stack-tick 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stack-count { animation: stack-count 800ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stack-fade { animation: stack-fade 200ms ease-out both; }
+.stack-sheet { animation: stack-sheet 520ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.stack-breathe { animation: stack-breathe 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .stack-breathe { animation: none; }
+}
+
+/* Stack: chunky toy-like type and buttons */
+.stack-font { font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+.stack-outline { -webkit-text-stroke: 7px #2b1b6b; paint-order: stroke fill; }
+.stack-outline-sm { -webkit-text-stroke: 4px #2b1b6b; paint-order: stroke fill; }
+.stack-btn { box-shadow: 0 6px 0 rgba(43, 27, 107, 0.35), 0 12px 24px rgba(43, 27, 107, 0.25); transition: transform 90ms ease, box-shadow 90ms ease; }
+.stack-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 rgba(43, 27, 107, 0.35), 0 6px 12px rgba(43, 27, 107, 0.2); }
+@keyframes stack-bob { 0%, 100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(-3deg) translateY(-6px); } }
+.stack-bob { animation: stack-bob 3s ease-in-out infinite; }

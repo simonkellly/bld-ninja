@@ -1,6 +1,7 @@
 import { Button, cn, Skeleton } from '@heroui/react';
+import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { ArrowRight, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowRight, Layers, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { DrawLiveMoves } from '@/algs/components/live-cube-display';
@@ -242,6 +243,7 @@ function FastSlowCard() {
 
 export default function TrainerScreen() {
   useAlgTrainer();
+  const navigate = useNavigate();
   const currentSet = useStore(AlgStore, state => state.currentSet);
   const selected = useStore(AlgStore, state => state.selectedCases.length);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -253,14 +255,27 @@ export default function TrainerScreen() {
     <div className="h-full overflow-y-auto overscroll-contain pb-4">
       <header className="flex items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),16px)]">
         <h1 className="pt-2 text-[32px] font-extrabold tracking-tight">Trainer</h1>
-        <button
-          type="button"
-          onClick={() => setSetupOpen(true)}
-          className="flex h-10 items-center gap-1.5 rounded-full border border-default-200 bg-content1 px-3.5 text-sm font-semibold active:opacity-70"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          {selected === 0 ? 'Choose letters' : `${selected} letter${selected === 1 ? '' : 's'}`}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Play Stack"
+            onClick={() => {
+              void haptics.tap();
+              void navigate({ to: '/stack' });
+            }}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-default-200 bg-content1 active:opacity-70"
+          >
+            <Layers className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSetupOpen(true)}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-default-200 bg-content1 px-3.5 text-sm font-semibold active:opacity-70"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {selected === 0 ? 'Choose letters' : `${selected} letter${selected === 1 ? '' : 's'}`}
+          </button>
+        </div>
       </header>
       <Segmented<AlgSet>
         label="Alg set"
