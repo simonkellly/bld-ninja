@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { useEffect, useRef, useState } from 'react';
-import { AlgStore } from '@/algs/logic/alg-store';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { AlgStore, trainCases } from '@/algs/logic/alg-store';
 import { connectWithBrowser } from '@/lib/cube/cube-connection';
 import { CubeStore } from '@/lib/cube/smart-cube';
 import { holdScreenAwake, useIsMobile } from '@/lib/platform';
@@ -38,8 +38,10 @@ export default function StackScreen() {
   const muted = useStore(StackRecordsStore, s => s.muted);
   const cube = useStore(CubeStore, s => s.cube);
   const safe = useSafeArea();
-  const [sheetHeight, setSheetHeight] = useState(0);
-  const sheetObserver = useRef<ResizeObserver | null>(null);
+  const [bottomHeight, setBottomHeight] = useState(0);
+  const bottomObserver = useRef<ResizeObserver | null>(null);
+  const drag = useRef<{ x: number; moved: number } | null>(null);
+  const [clean, setClean] = useState(false);
 
   const playing = phase === 'countdown' || phase === 'play' || phase === 'falling' || phase === 'revive' || (phase === 'over' && !result);
   const onStart = phase === 'demo' || phase === 'idle';
@@ -56,10 +58,10 @@ export default function StackScreen() {
   useEffect(() => {
     const top = Math.max(safe.top, 16);
     const bottom = Math.max(safe.bottom, 16);
-    if (result) game.setInsets({ top: top + 30, bottom: sheetHeight });
+    if (result) game.setInsets({ top: top + 150, bottom: clean ? bottom + 24 : bottomHeight });
     else if (onStart) game.setInsets({ top: top + 150, bottom: bottom + 170 });
     else game.setInsets({ top: top + 110, bottom: game.tapMode ? bottom + 90 : bottom + 30 });
-  }, [game, safe, result, onStart, sheetHeight]);
+  }, [game, safe, result, onStart, bottomHeight, clean]);
 
   const toggleMute = () => StackRecordsStore.setState(s => ({ ...s, muted: !s.muted }));
   const close = () => void navigate({ to: '/algs' });
@@ -77,11 +79,37 @@ export default function StackScreen() {
     return () => document.removeEventListener('keydown', onKey);
   }, [game, onStart, playing, result]);
 
-  const sheetRef = (el: HTMLDivElement | null) => {
-    sheetObserver.current?.disconnect();
+  const bottomRef = useCallback((el: HTMLDivElement | null) => {
+    bottomObserver.current?.disconnect();
     if (!el) return;
-    sheetObserver.current = new ResizeObserver(() => setSheetHeight(el.getBoundingClientRect().height));
-    sheetObserver.current.observe(el);
+    bottomObserver.current = new ResizeObserver(() => setBottomHeight(el.getBoundingClientRect().height));
+    bottomObserver.current.observe(el);
+  }, []);
+
+  useEffect(() => setClean(false), [result]);
+
+  const onCanvasDown = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (result) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = { x: event.clientX, moved: 0 };
+    } else if (playing && !game.paused) game.confirm();
+  };
+
+  const onCanvasMove = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!drag.current) return;
+    const dx = drag.current.x - event.clientX;
+    game.rotateView(dx * 0.01);
+    drag.current = { x: event.clientX, moved: drag.current.moved + Math.abs(dx) };
+  };
+
+  const onCanvasUp = () => {
+    if (drag.current && drag.current.moved < 6) setClean(value => !value);
+    drag.current = null;
+  };
+
+  const train = (keys: string[]) => {
+    trainCases(set, { label: 'Stack', keys, once: false });
+    void navigate({ to: '/algs' });
   };
 
   return (
@@ -89,7 +117,10 @@ export default function StackScreen() {
       <canvas
         ref={canvasRef}
         className="absolute inset-0 h-full w-full touch-none"
-        onPointerDown={() => playing && !game.paused && game.confirm()}
+        onPointerDown={onCanvasDown}
+        onPointerMove={onCanvasMove}
+        onPointerUp={onCanvasUp}
+        onPointerCancel={() => (drag.current = null)}
       />
       <PairTag ref={game.tagRef} />
       {onStart && (
@@ -108,7 +139,7 @@ export default function StackScreen() {
       )}
       {playing && <PlayHud onPause={() => game.setPaused(true)} onDecline={game.declineRevive} />}
       {playing && game.paused && <PauseOverlay muted={muted} onResume={() => game.setPaused(false)} onQuit={game.showStart} onToggleMute={toggleMute} />}
-      {result && <RunResults result={result} best={best} onAgain={game.start} onDone={game.showStart} sheetRef={sheetRef} />}
+      {result && <RunResults result={result} best={best} setLabel={set} onAgain={game.start} onDone={game.showStart} onTrain={train} clean={clean} bottomRef={bottomRef} />}
     </div>
   );
 }

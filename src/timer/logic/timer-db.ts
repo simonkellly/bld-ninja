@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { AlgType } from "../cube/solution-parser";
+import { trackChanges } from "@/lib/db-cache";
 
 const SOLVE_STATES = ['SOLVED', 'DNF', 'PLUS_TWO'] as const;
 type SolveState = (typeof SOLVE_STATES)[number];
@@ -88,6 +89,7 @@ class TimerDb extends Dexie {
       sessions: '++id, name, lastUsed, type',
       solves: '++id, sessionId, timestamp, mode, scramble, solveTime, execTime, finishTimestamp, moves, solveState, analysis'
     });
+    trackChanges(this);
   }
 }
 

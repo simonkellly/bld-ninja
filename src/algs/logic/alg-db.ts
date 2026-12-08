@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import { trackChanges } from '@/lib/db-cache';
 
 interface AlgAttempt {
   id?: number;
@@ -29,6 +30,7 @@ class AlgDb extends Dexie {
       algAttempts: '++id, set, case, firstCase, retries, timestamp, time',
       inversePerformed: '++id, set, case, timestamp'
     });
+    trackChanges(this);
   }
 }
 

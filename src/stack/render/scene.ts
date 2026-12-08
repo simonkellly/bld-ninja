@@ -47,6 +47,7 @@ const CAMERA_DIR = new Vector3(1, 1.05, 1).normalize();
 const KEY_OFFSET = new Vector3(-3.5, 6, 2.2);
 const SCREEN_Y_PER_WORLD_Y = Math.cos(Math.asin(CAMERA_DIR.y));
 const PEDESTAL_DEPTH = BLOCK_H;
+const BASE_BELOW = 1;
 
 type BlockView = { mesh: Mesh; material: MeshPhysicalMaterial; fp: Footprint; floor: number; from: Footprint; landAt: number; flashAt: number };
 type Debris = { mesh: Mesh; material: MeshPhysicalMaterial; v: Vector3; spin: Vector3; born: number };
@@ -225,6 +226,10 @@ export class StackScene {
 
   setOverview(on: boolean) {
     this.overview = on;
+  }
+
+  rotateView(radians: number) {
+    if (this.overview) this.cam.orbit += radians;
   }
 
   shufflePalette() {
@@ -610,9 +615,9 @@ export class StackScene {
     const towerH = run ? run.topY() : 0;
     const free = Math.max(0.3, (this.height - this.insets.top - this.insets.bottom) / this.height);
     const playView = VIEW_WIDTH / (this.width / this.height);
-    const wantView = this.overview ? Math.max(playView, (towerH * SCREEN_Y_PER_WORLD_Y + 1.6) / free) : playView;
+    const wantView = this.overview ? Math.max(playView, ((towerH + BASE_BELOW) * SCREEN_Y_PER_WORLD_Y + 1.1) / free) : playView;
     const overviewShift = ((this.insets.top - this.insets.bottom) / 2) * (wantView / this.height);
-    const wantY = this.overview ? towerH * 0.5 + overviewShift / SCREEN_Y_PER_WORLD_Y : this.targetY();
+    const wantY = this.overview ? (towerH - BASE_BELOW) * 0.5 + overviewShift / SCREEN_Y_PER_WORLD_Y : this.targetY();
     const spring = (x: number, v: number, to: number, w: number) => {
       const f = 1 + 2 * dt * w;
       const ww = w * w;

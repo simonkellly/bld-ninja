@@ -1,12 +1,9 @@
 import { Alg } from 'cubing/alg';
-import type { AlgAttempt } from '@/algs/logic/alg-db';
-import type { Solve } from '@/timer/logic/timer-db';
 import { caseId, casesOf, inverseOf, type Case, type CaseId } from './cases';
 import { defaultSheet } from './default-sheets';
-import type { CaseIdentifier } from './identify';
 import type { SheetAlgs } from './sheet-csv';
 import type { AlgSet } from './sets';
-import { caseUsage, movesOf, mostUsedAlgs, solveExecutions, trainerExecutions, type CaseUsage } from './usage';
+import { caseUsage, movesOf, mostUsedAlgs, type CaseUsage, type Execution } from './usage';
 
 export type SheetPick = { set: AlgSet; caseId: CaseId; alg: string; updatedAt: number };
 
@@ -51,11 +48,9 @@ function firstCell<S extends CellSource>(layers: Record<S, SheetAlgs>, c: Case, 
   return null;
 }
 
-type SheetData = { solves: readonly Solve[]; attempts: readonly AlgAttempt[]; picks: readonly SheetPick[] };
-
-export function buildSheet(set: AlgSet, { solves, attempts, picks }: SheetData, identify: CaseIdentifier): SheetModel {
+export function buildSheet(set: AlgSet, allExecutions: readonly Execution[], picks: readonly SheetPick[]): SheetModel {
   const defaults = defaultSheet(set);
-  const executions = [...solveExecutions(solves, identify), ...trainerExecutions(attempts, identify)].filter(e => e.set === set);
+  const executions = allExecutions.filter(e => e.set === set);
   const usage = caseUsage(executions, c => firstCell({ default: defaults }, c, DEFAULT_LOOKUPS)?.alg);
   return {
     set,

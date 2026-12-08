@@ -67,11 +67,12 @@ export const setChunkSize = (chunkSize: number) => updateAlgs({ chunkSize: Math.
 export async function loadAlgs() {
   const startSet = AlgStore.state.currentSet;
   const algs = await getTrainerCases(startSet);
-  if (startSet !== AlgStore.state.currentSet) return;
-  AlgStore.setState((prev) => ({ ...prev, algs }));
+  if (startSet !== AlgStore.state.currentSet || algs === AlgStore.state.algs) return;
+  const byKey = new Map(algs.map(alg => [alg.key, alg]));
+  AlgStore.setState((prev) => ({ ...prev, algs, currentAlgs: prev.currentAlgs?.map(alg => byKey.get(alg.key) ?? alg) ?? null }));
 }
 
-loadAlgs();
+setTimeout(loadAlgs, 1500);
 
 export function setCurrentSet(set: AlgSet) {
   AlgStore.setState((prev) => ({ ...prev, currentSet: set, algs: [], drill: null }));

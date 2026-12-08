@@ -1,39 +1,37 @@
 import { useStore } from "@tanstack/react-store";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
+import { cachedQuery } from "@/lib/db-cache";
+import type { AlgSet } from "@/sheets/model/sets";
 import { algDb } from "./alg-db";
 import { AlgStore } from "./alg-store";
 import { filterAttemptsForSelection, rankCases, speedDistribution, speedRangeStart, type SpeedRange } from "./alg-stats";
 
+const setAttempts = cachedQuery([[algDb, "algAttempts"]], (set: AlgSet) => algDb.algAttempts.where("set").equals(set).sortBy("timestamp"));
+
 export function useSetAttempts() {
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-  return useLiveQuery(() => algDb.algAttempts.where("set").equals(currentSet).sortBy("timestamp"), [currentSet]);
+  return setAttempts.use(useStore(AlgStore, state => state.currentSet));
 }
 
-export function useRankedCases(useMedian = true) {
+function useSelectedAttempts() {
   const attempts = useSetAttempts();
   const selected = useStore(AlgStore, state => state.selectedCases);
   const inverse = useStore(AlgStore, state => state.trainInverses);
-  return useMemo(
-    () => rankCases(filterAttemptsForSelection(attempts ?? [], selected, inverse), useMedian),
-    [attempts, selected, inverse, useMedian]
-  );
+  return useMemo(() => attempts && filterAttemptsForSelection(attempts, selected, inverse), [attempts, selected, inverse]);
+}
+
+export function useRankedCases(useMedian = true) {
+  const attempts = useSelectedAttempts();
+  return useMemo(() => rankCases(attempts ?? [], useMedian), [attempts, useMedian]);
 }
 
 export function useSpeedStats(range: SpeedRange) {
+  const attempts = useSelectedAttempts();
   const algs = useStore(AlgStore, state => state.algs);
-  const inverse = useStore(AlgStore, state => state.trainInverses);
   const selected = useStore(AlgStore, state => state.selectedCases);
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-
-  const attempts = useLiveQuery(() => {
+  const inverse = useStore(AlgStore, state => state.trainInverses);
+  return useMemo(() => {
     const since = speedRangeStart(range);
-    return algDb.algAttempts
-      .where("set").equals(currentSet)
-      .and(attempt => attempt.timestamp > since)
-      .toArray()
-      .then(all => filterAttemptsForSelection(all, selected, inverse));
-  }, [currentSet, range, selected, inverse]);
-
-  return { hasData: !!attempts && attempts.length > 0, ...speedDistribution(attempts ?? [], algs, selected, inverse) };
+    const inRange = (attempts ?? []).filter(attempt => attempt.timestamp > since);
+    return { hasData: inRange.length > 0, ...speedDistribution(inRange, algs, selected, inverse) };
+  }, [attempts, range, algs, selected, inverse]);
 }

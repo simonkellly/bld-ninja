@@ -8,6 +8,7 @@ import { defaultSheet } from '@/sheets/model/default-sheets';
 import { caseIdentifier } from '@/sheets/model/identify';
 import { ALG_SETS, type AlgSet } from '@/sheets/model/sets';
 import { parseSheetCsv, sheetGrid } from '@/sheets/model/sheet-csv';
+import { solveExecutions } from '@/sheets/model/usage';
 import { buildSheet, resolveEntry, resolveSheet, shownCell, statusCounts, type SheetModel } from '@/sheets/model/sheet';
 import { faceTurns } from '@/lib/cube/face-turns';
 import { notateExecution } from '@/timer/cube/solution-parser';
@@ -82,7 +83,7 @@ describe('building a sheet from solves', () => {
     analysis: { algs: algs.map(alg => ({ alg, issue: 'NONE', type: 'Corner', startIdx: 0, duration: 1000 })) },
   });
   const build = (solves: Solve[], picks: { caseId: `${string}-${string}`; alg: string }[] = []): SheetModel =>
-    buildSheet('UFR Corners', { solves, attempts: [], picks: picks.map(p => ({ ...p, set: 'UFR Corners', updatedAt: 0 })) as never }, identify);
+    buildSheet('UFR Corners', solveExecutions(solves, identify), picks.map(p => ({ ...p, set: 'UFR Corners', updatedAt: 0 })) as never);
   const AB_CASE: Case = { first: 'UBL', second: 'UBR' };
 
   test('the solver\'s most used variant beats the default sheet', () => {
@@ -110,7 +111,7 @@ describe('building a sheet from solves', () => {
 
   test('the default alg done in a different notation is still the same', () => {
     const edge = defaultSheet('UF Edges').get('UB-UR')!;
-    const sheet = buildSheet('UF Edges', { solves: [{ ...solve([faceTurns(edge)]), analysis: { algs: [{ alg: faceTurns(edge), issue: 'NONE', type: 'Edge', startIdx: 0, duration: 900 }] } }], attempts: [], picks: [] }, identify);
+    const sheet = buildSheet('UF Edges', solveExecutions([{ ...solve([faceTurns(edge)]), analysis: { algs: [{ alg: faceTurns(edge), issue: 'NONE', type: 'Edge', startIdx: 0, duration: 900 }] } }], identify), []);
     expect(resolveEntry(sheet, { first: 'UB', second: 'UR' }).status).toBe('same');
     expect(sheet.usage.get('UB-UR')?.[0].isDefault).toBe(true);
   });

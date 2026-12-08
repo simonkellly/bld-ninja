@@ -3,7 +3,7 @@ import type { CubeMoveEvent } from 'btcube-web';
 import { cube3x3x3 } from 'cubing/puzzles';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { isCaseSelected, recentMedians } from '@/algs/logic/alg-stats';
-import { AlgStore } from '@/algs/logic/alg-store';
+import { AlgStore, loadAlgs } from '@/algs/logic/alg-store';
 import { executionTime, recordAttempt, recordInverse } from '@/algs/logic/attempts';
 import { useSetAttempts } from '@/algs/logic/use-alg-stats';
 import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
@@ -62,6 +62,8 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   useEffect(() => {
     labelRef.current = label;
   }, [label]);
+
+  useEffect(() => void loadAlgs(), []);
 
   useEffect(() => {
     stackAudio.muted = muted;
@@ -221,6 +223,7 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   }, [execTimes, history, pool, run, set, setPaused, tapMode]);
 
   const setInsets = useCallback((insets: ViewInsets) => sceneRef.current?.setInsets(insets), []);
+  const rotateView = useCallback((radians: number) => sceneRef.current?.rotateView(radians), []);
 
   return {
     run,
@@ -231,6 +234,7 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     start,
     showStart,
     setInsets,
+    rotateView,
     canPlay: pool.length >= 2,
     poolSize: pool.length,
     tapMode,

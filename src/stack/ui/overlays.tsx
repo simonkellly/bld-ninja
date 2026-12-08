@@ -1,10 +1,10 @@
 import { cn } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
-import { ArrowLeftRight, Bluetooth, ChevronUp, Crown, Flame, Hand, Pause, Play, RotateCcw, Sparkles, Timer, Volume2, VolumeX, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowLeftRight, Bluetooth, ChevronDown, ChevronUp, Crown, Flame, Hand, Pause, Play, RotateCcw, Sparkles, Target, Timer, Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
 import { StackHudStore } from '../hud';
-import type { StackResult } from '../model/run';
+import type { PairResult, StackResult } from '../model/run';
 
 const safeTop = 'max(env(safe-area-inset-top), 16px)';
 const safeBottom = 'max(env(safe-area-inset-bottom), 16px)';
@@ -180,87 +180,181 @@ export function PauseOverlay({ muted, onResume, onQuit, onToggleMute }: { muted:
   );
 }
 
-function Stat({ label, icon, tone, value, unit }: { label: string; icon: ReactNode; tone: string; value: string; unit?: string }) {
+type RunResultsProps = {
+  result: StackResult;
+  best: number;
+  setLabel: string;
+  onAgain: () => void;
+  onDone: () => void;
+  clean: boolean;
+  onTrain: (caseKeys: string[]) => void;
+  bottomRef: (el: HTMLDivElement | null) => void;
+};
+
+function runSummary(result: StackResult) {
+  const exec = result.avgExecMs !== null;
+  const time = result.avgExecMs ?? result.avgTotalMs;
+  return {
+    perfect: `${result.blocks > 0 ? Math.round((result.perfects / result.blocks) * 100) : 0}%`,
+    streak: `${result.bestStreak}`,
+    time: time !== null ? `${secs(time)}s` : '–',
+    timeLabel: exec ? 'Per comm' : 'Per block',
+  };
+}
+
+function PlayAgain({ onPress }: { onPress: () => void }) {
   return (
-    <div role="img" aria-label={`${label}: ${value}${unit ?? ''}`} className="flex flex-1 flex-col items-center gap-1.5">
-      <span className="flex h-8 w-8 items-center justify-center rounded-full text-white" style={{ background: tone }}>
-        {icon}
-      </span>
-      <span className="text-[22px] font-black leading-none tabular-nums">
-        {value}
-        {unit && <span className="text-[13px] font-extrabold text-[#18205b]/45">{unit}</span>}
-      </span>
+    <button type="button" aria-label="Play again" onClick={onPress} className="stack-pink stack-press flex h-[60px] w-full max-w-[380px] items-center justify-center rounded-full border-[3px] border-white text-white">
+      <RotateCcw className="h-7 w-7" strokeWidth={2.8} />
+    </button>
+  );
+}
+
+function DetailStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1 rounded-2xl bg-[#eef1ff] py-3">
+      <span className="text-[22px] font-black leading-none tabular-nums">{value}</span>
+      <span className="text-[12px] font-extrabold text-[#18205b]/50">{label}</span>
     </div>
   );
 }
 
-type RunResultsProps = { result: StackResult; best: number; onAgain: () => void; onDone: () => void; sheetRef: (el: HTMLDivElement | null) => void };
+function PairRow({ pair, label, tapMode }: { pair: PairResult; label: string; tapMode: boolean }) {
+  const trouble = pair.missed ? 'Fell' : pair.wrongs > 0 ? `${pair.wrongs} wrong` : null;
+  return (
+    <li className="flex items-center gap-3 px-3.5 py-2.5">
+      <span className="w-9 shrink-0 text-[17px] font-black">{label}</span>
+      <span className="min-w-0 flex-1 break-words font-mono text-[12px] font-semibold leading-snug text-[#18205b]/55">{pair.alg || '—'}</span>
+      <span className="flex shrink-0 flex-col items-end">
+        <span className="text-[16px] font-black tabular-nums">{pair.avgMs !== null ? `${secs(pair.avgMs)}s` : '–'}</span>
+        <span className={cn('text-[11px] font-extrabold tabular-nums', trouble ? 'text-[#e0157f]' : 'text-[#18205b]/45')}>
+          {[trouble, !tapMode && pair.execMs !== null && `exec ${secs(pair.execMs)}s`, pair.landed > 1 && `×${pair.landed}`].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+    </li>
+  );
+}
 
-export function RunResults({ result, best, onAgain, onDone, sheetRef }: RunResultsProps) {
+function RunDetails({ result, onHide, onAgain, onTrain }: { result: StackResult; onHide: () => void; onAgain: () => void; onTrain: (caseKeys: string[]) => void }) {
   const label = useKeyLabel();
-  const perfectRate = result.blocks > 0 ? Math.round((result.perfects / result.blocks) * 100) : 0;
-  const missedKeys = new Set(result.missed.map(m => m.caseKey));
-  const drill = [...result.missed.map(m => ({ caseKey: m.caseKey, ms: null as number | null })), ...result.slowest.filter(s => !missedKeys.has(s.caseKey))].slice(0, 5);
-  const timed = result.avgExecMs ?? result.avgTotalMs;
+  const summary = runSummary(result);
+  const [showAll, setShowAll] = useState(false);
+  const worst = result.pairs.slice(0, 5);
   const recall = result.avgRecallMs ?? 0;
   const exec = result.avgExecMs ?? 0;
-  return (
-    <div className={cn('stack-font absolute inset-x-0 bottom-0 flex justify-center', INK)}>
-      <div ref={sheetRef} className="stack-sheet w-full max-w-[480px] rounded-t-[32px] bg-white px-5 pt-5 shadow-[0_-16px_40px_-8px_rgba(18,26,84,0.35)]" style={{ paddingBottom: safeBottom }}>
-        <div className="mx-auto -mt-2 mb-3 h-1.5 w-10 rounded-full bg-[#18205b]/10" />
-        <div className="flex items-center justify-between">
-          <span className="text-[64px] font-black leading-[0.9] tabular-nums">{result.height}</span>
-          {result.newRecord && result.height > 0 ? (
-            <span className="stack-pop flex items-center gap-1.5 rounded-full bg-[#fff3d1] px-3 py-1.5 text-[15px] font-black text-[#c27a00]">
-              <Crown className="h-4 w-4" fill="#ffc94d" strokeWidth={2.2} />
-              {result.height}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 text-[16px] font-extrabold text-[#18205b]/40">
-              <Crown className="h-4 w-4" strokeWidth={2.4} />
-              {best}
-            </span>
-          )}
-        </div>
+  const stats: [string, string][] = [
+    [summary.perfect, 'Perfect'],
+    [summary.streak, 'Best streak'],
+    [summary.time, summary.timeLabel],
+    ...(result.tapMode ? [] : ([[`${result.wrongs}`, 'Wrong comms'], [`${result.inverses}`, 'Inverses'], [`${result.pbs}`, 'Pair PBs']] as [string, string][])),
+  ];
 
-        <div className="mt-5 flex">
-          <Stat label="Perfect drops" tone="#ff3d9e" icon={<Sparkles className="h-4 w-4" strokeWidth={2.6} />} value={`${perfectRate}`} unit="%" />
-          <Stat label="Best streak" tone="#ff9f1a" icon={<Flame className="h-4 w-4" strokeWidth={2.6} />} value={`${result.bestStreak}`} />
-          <Stat label={result.avgExecMs !== null ? 'Average execution' : 'Average time per block'} tone="#22a8ff" icon={<Timer className="h-4 w-4" strokeWidth={2.6} />} value={timed !== null ? secs(timed) : '–'} unit={timed !== null ? 's' : undefined} />
+  return (
+    <div className="stack-sheet mx-auto flex max-h-[82dvh] w-full max-w-[480px] flex-col rounded-t-[32px] bg-white shadow-[0_-16px_40px_-8px_rgba(18,26,84,0.35)]">
+      <button type="button" aria-label="Hide details" onClick={onHide} className="flex h-10 w-full shrink-0 items-center justify-center">
+        <ChevronDown className="h-6 w-6 text-[#18205b]/30" strokeWidth={3} />
+      </button>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+        <div className="grid grid-cols-3 gap-2">
+          {stats.map(([value, name]) => <DetailStat key={name} value={value} label={name} />)}
         </div>
 
         {result.avgExecMs !== null && (
-          <div className="mt-5" role="img" aria-label={`Recall ${secs(recall)}s, execution ${secs(exec)}s`}>
+          <div className="mt-4">
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
               <div className="rounded-l-full bg-[#ffb020]" style={{ flex: recall }} />
               <div className="rounded-r-full bg-[#22a8ff]" style={{ flex: exec }} />
             </div>
-            <div className="mt-1.5 flex justify-between text-[13px] font-extrabold tabular-nums text-[#18205b]/50">
-              <span>{secs(recall)}s</span>
-              <span>{secs(exec)}s</span>
+            <div className="mt-1.5 flex justify-between text-[13px] font-extrabold tabular-nums text-[#18205b]/55">
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#ffb020]" />Recall {secs(recall)}s</span>
+              <span className="flex items-center gap-1.5">Exec {secs(exec)}s<span className="h-2 w-2 rounded-full bg-[#22a8ff]" /></span>
             </div>
           </div>
         )}
 
-        {drill.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {drill.map(pair => (
-              <span key={pair.caseKey} className={cn('flex items-center gap-1.5 rounded-full py-1.5 pl-3 pr-3 text-[15px] font-black', pair.ms === null ? 'bg-[#ffe3f1] text-[#e0157f]' : 'bg-[#eef1ff]')}>
-                {label(pair.caseKey)}
-                <span className="text-[13px] font-extrabold opacity-55">{pair.ms === null ? <X className="h-3.5 w-3.5" strokeWidth={3.2} /> : `${secs(pair.ms)}s`}</span>
-              </span>
-            ))}
+        {result.pairs.length > 0 && (
+          <section className="mt-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-black">{showAll ? `All ${result.pairs.length} pairs` : 'Worst pairs'}</h2>
+              <button
+                type="button"
+                onClick={() => onTrain(worst.map(p => p.caseKey))}
+                className="stack-press flex h-9 items-center gap-1.5 rounded-full bg-[#18205b] px-3.5 text-[14px] font-extrabold text-white"
+              >
+                <Target className="h-4 w-4" strokeWidth={2.6} />
+                Train worst {worst.length}
+              </button>
+            </div>
+            <ul className="mt-2.5 divide-y divide-[#18205b]/[0.07] overflow-hidden rounded-2xl bg-[#f6f7ff]">
+              {(showAll ? result.pairs : worst).map(pair => <PairRow key={pair.caseKey} pair={pair} label={label(pair.caseKey)} tapMode={result.tapMode} />)}
+            </ul>
+            {result.pairs.length > worst.length && (
+              <button type="button" onClick={() => setShowAll(!showAll)} className="mt-1 h-11 w-full text-[15px] font-extrabold text-[#ff3d9e]">
+                {showAll ? 'Show worst only' : `Show all ${result.pairs.length}`}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
+      <div className="flex shrink-0 justify-center border-t border-[#18205b]/[0.07] px-5 pt-3" style={{ paddingBottom: safeBottom }}>
+        <PlayAgain onPress={onAgain} />
+      </div>
+    </div>
+  );
+}
+
+export function RunResults({ result, best, setLabel, onAgain, onDone, onTrain, clean, bottomRef }: RunResultsProps) {
+  const [details, setDetails] = useState(false);
+  const chrome = cn('transition-opacity duration-200', clean ? 'opacity-0' : 'pointer-events-auto');
+
+  useEffect(() => {
+    if (clean) setDetails(false);
+  }, [clean]);
+  const summary = runSummary(result);
+
+  return (
+    <div className={cn('stack-font pointer-events-none absolute inset-0 flex flex-col', INK)}>
+      <div className="relative flex items-start justify-between px-4" style={{ paddingTop: safeTop }}>
+        <IconButton label="Done" onPress={onDone} className={chrome}>
+          <X className="h-5 w-5" strokeWidth={2.6} />
+        </IconButton>
+        <div className="absolute inset-x-0 flex flex-col items-center gap-2 text-white" style={{ top: safeTop }}>
+          <span className="stack-glow text-[68px] font-black leading-[0.95] tabular-nums">{result.height}</span>
+          {result.newRecord && result.height > 0 ? (
+            <span className="stack-pop stack-surface flex items-center gap-1.5 rounded-full bg-[#fff3d1] px-3.5 py-1.5 text-[15px] font-black text-[#c27a00]">
+              <Crown className="h-4 w-4" fill="#ffc94d" strokeWidth={2.2} />
+              New best
+            </span>
+          ) : (
+            <span className={cn('stack-surface flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[15px] font-black', INK)}>
+              <Crown className="h-4 w-4 text-[#ffb020]" strokeWidth={2.4} />
+              Best {best}
+            </span>
+          )}
+          <span className="stack-glow text-[15px] font-extrabold text-white/90">{setLabel}</span>
+        </div>
+      </div>
+
+      <div className="flex-1" />
+
+      <div ref={bottomRef} className={chrome}>
+        {details ? (
+          <RunDetails result={result} onHide={() => setDetails(false)} onAgain={onAgain} onTrain={onTrain} />
+        ) : (
+          <div className="flex flex-col items-center gap-3 px-5" style={{ paddingBottom: safeBottom }}>
+            <button
+              type="button"
+              onClick={() => setDetails(true)}
+              className="stack-surface stack-press flex h-11 items-center gap-3.5 rounded-full bg-white pl-4 pr-3 text-[16px] font-black tabular-nums"
+            >
+              <span className="flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-[#ff3d9e]" strokeWidth={2.6} />{summary.perfect}</span>
+              <span className="flex items-center gap-1.5"><Flame className="h-4 w-4 text-[#ff9f1a]" strokeWidth={2.6} />{summary.streak}</span>
+              <span className="flex items-center gap-1.5"><Timer className="h-4 w-4 text-[#22a8ff]" strokeWidth={2.6} />{summary.time}</span>
+              <ChevronUp className="h-4 w-4 text-[#18205b]/35" strokeWidth={3} />
+            </button>
+            <PlayAgain onPress={onAgain} />
           </div>
         )}
-
-        <div className="mt-6 flex gap-3">
-          <button type="button" aria-label="Done" onClick={onDone} className="stack-press flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#eef1ff]">
-            <X className="h-6 w-6" strokeWidth={2.6} />
-          </button>
-          <button type="button" aria-label="Play again" onClick={onAgain} className="stack-pink stack-press flex h-14 flex-1 items-center justify-center rounded-full text-white">
-            <RotateCcw className="h-6 w-6" strokeWidth={2.8} />
-          </button>
-        </div>
       </div>
     </div>
   );

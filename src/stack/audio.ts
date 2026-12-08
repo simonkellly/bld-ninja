@@ -50,6 +50,7 @@ class StackAudio {
     env.connect(o.dry);
     env.connect(o.wet);
     for (const [ratio, level] of [[1, 1], [4, 0.18 * bright], [10.2, 0.05 * bright]] as const) {
+      if (freq * ratio >= o.ctx.sampleRate / 2) continue;
       const osc = o.ctx.createOscillator();
       const g = o.ctx.createGain();
       osc.frequency.value = freq * ratio;

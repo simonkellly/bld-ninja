@@ -1,7 +1,7 @@
 import { CubeStore } from "@/lib/cube/smart-cube";
 import { useStore } from "@tanstack/react-store";
 import type { CubeMoveEvent } from "btcube-web";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { AlgStore, completeDrillCase, loadAlgs, nextAlgs, skipAlgs } from "@/algs/logic/alg-store";
 import { cube3x3x3 } from "cubing/puzzles";
 import type { KPuzzle } from "cubing/kpuzzle";
@@ -104,7 +104,7 @@ export function retryAlg() {
 export function useAlgTrainer() {
   const cube = useStore(CubeStore, state => state.cube);
 
-  const algs = useStore(AlgStore, state => state.algs);
+  const caseKeys = useStore(AlgStore, state => state.algs.map(alg => alg.key).join());
   const selectedCases = useStore(AlgStore, state => state.selectedCases);
   const trainInverses = useStore(AlgStore, state => state.trainInverses);
   const chunkSize = useStore(AlgStore, state => state.chunkSize);
@@ -112,9 +112,11 @@ export function useAlgTrainer() {
 
   useEffect(() => void loadAlgs(), []);
 
+  const resumed = useRef(AlgStore.state.currentAlgs !== null);
   useEffect(() => {
-    nextAlgs();
-  }, [algs, selectedCases, trainInverses, chunkSize, drill]);
+    if (resumed.current) resumed.current = false;
+    else nextAlgs();
+  }, [caseKeys, selectedCases, trainInverses, chunkSize, drill]);
 
   const currentAlgs = useStore(AlgStore, state => state.currentAlgs);
   const currentAlgIdx = useStore(AlgStore, state => state.currentAlgIdx);

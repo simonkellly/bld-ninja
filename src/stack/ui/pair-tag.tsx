@@ -3,7 +3,7 @@ import type { TagAnchor } from '../render/scene';
 
 export const PairTag = forwardRef<HTMLDivElement>(function PairTag(_, ref) {
   return (
-    <div ref={ref} className="pointer-events-none absolute left-0 top-0 opacity-0 will-change-transform" aria-live="polite">
+    <div ref={ref} className="pointer-events-none invisible absolute left-0 top-0 will-change-transform" aria-live="polite">
       <div className="relative -translate-x-1/2 -translate-y-[calc(100%+22px)]">
         <div data-pill className="stack-font stack-surface relative flex h-[54px] min-w-[94px] items-center justify-center rounded-[18px] bg-white px-4 transition-colors duration-150">
           <svg className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
@@ -38,9 +38,10 @@ function partsOf(el: HTMLDivElement) {
 export function updatePairTag(el: HTMLDivElement | null, anchor: TagAnchor, label: (caseKey: string) => string) {
   if (!el) return;
   if (!anchor) {
-    el.style.opacity = '0';
+    el.style.visibility = 'hidden';
     return;
   }
+  el.style.visibility = 'visible';
   const { text, pill, fuse } = partsOf(el);
   const shake = anchor.wrongAge < 0.4 ? Math.sin(anchor.wrongAge * 70) * 7 * (1 - anchor.wrongAge / 0.4) : 0;
   el.style.opacity = anchor.ghost ? '0.92' : '1';

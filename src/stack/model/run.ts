@@ -33,7 +33,9 @@ export type ActiveBlock = {
   wrongs: number;
 };
 
-export type PairTime = { caseKey: string; alg: string; ms: number };
+export type PairResult = { caseKey: string; alg: string; landed: number; avgMs: number | null; execMs: number | null; wrongs: number; missed: boolean };
+
+type PairTally = { alg: string; landed: number; totalMs: number; execMs: number; execCount: number; wrongs: number; missed: boolean };
 
 export type StackResult = {
   tapMode: boolean;
@@ -48,8 +50,7 @@ export type StackResult = {
   avgRecallMs: number | null;
   avgExecMs: number | null;
   avgTotalMs: number | null;
-  slowest: PairTime[];
-  missed: { caseKey: string; alg: string }[];
+  pairs: PairResult[];
   bests: Record<string, number>;
 };
 
@@ -122,9 +123,8 @@ export class StackRun<E extends MoveLike = MoveLike> {
   private inverses = 0;
   private pbs = 0;
   private placed = 0;
-  private stats = new Map<string, { alg: string; total: number; count: number }>();
+  private pairs = new Map<string, PairTally>();
   private split = { recall: 0, exec: 0, count: 0, total: 0, all: 0 };
-  private missed: { caseKey: string; alg: string }[] = [];
   private revivedOnce = false;
 
   constructor(hooks: StackHooks<E> = {}) {
@@ -211,9 +211,8 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.pbs = 0;
     this.placed = 0;
     this.revive = null;
-    this.stats = new Map();
+    this.pairs = new Map();
     this.split = { recall: 0, exec: 0, count: 0, total: 0, all: 0 };
-    this.missed = [];
     this.revivedOnce = false;
     this.judge?.clear();
     this.emit({ type: 'reset' });
@@ -311,10 +310,13 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.placed++;
     this.split.total += totalMs;
     this.split.all++;
-    const stat = this.stats.get(a.pair.caseKey) ?? { alg: a.pair.alg, total: 0, count: 0 };
-    stat.total += totalMs;
-    stat.count++;
-    this.stats.set(a.pair.caseKey, stat);
+    const tally = this.tally(a.pair);
+    tally.landed++;
+    tally.totalMs += totalMs;
+    if (execMs !== null && a.wrongs === 0) {
+      tally.execMs += execMs;
+      tally.execCount++;
+    }
 
     let pb = false;
     if (a.wrongs === 0 && execMs !== null) {
@@ -372,12 +374,17 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.wrongs++;
     this.streak = 0;
     this.picker.report(a.pair.caseKey, 'wrong');
-    this.addMissed(a.pair);
+    this.tally(a.pair).wrongs++;
     this.emit({ type: 'wrong', block: a, did, inverse });
   }
 
-  private addMissed(pair: PoolAlg) {
-    if (!this.missed.some(m => m.caseKey === pair.caseKey)) this.missed.push({ caseKey: pair.caseKey, alg: pair.alg });
+  private tally(pair: PoolAlg) {
+    let tally = this.pairs.get(pair.caseKey);
+    if (!tally) {
+      tally = { alg: pair.alg, landed: 0, totalMs: 0, execMs: 0, execCount: 0, wrongs: 0, missed: false };
+      this.pairs.set(pair.caseKey, tally);
+    }
+    return tally;
   }
 
   private miss() {
@@ -385,7 +392,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
     if (!a) return;
     const fp = shifted(this.top(), a.axis, a.dir, this.offset(a));
     if (a.wrongs === 0) this.picker.report(a.pair.caseKey, 'wrong');
-    this.addMissed(a.pair);
+    this.tally(a.pair).missed = true;
     this.active = null;
     this.streak = 0;
     this.judge?.clear();
@@ -427,10 +434,17 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.revive = null;
     this.active = null;
     this.setPhase('over');
-    const slowest = [...this.stats]
-      .map(([caseKey, s]) => ({ caseKey, alg: s.alg, ms: s.total / s.count }))
-      .sort((a, b) => b.ms - a.ms)
-      .slice(0, 5);
+    const pairs = [...this.pairs]
+      .map(([caseKey, t]): PairResult => ({
+        caseKey,
+        alg: t.alg,
+        landed: t.landed,
+        avgMs: t.landed > 0 ? t.totalMs / t.landed : null,
+        execMs: t.execCount > 0 ? t.execMs / t.execCount : null,
+        wrongs: t.wrongs,
+        missed: t.missed,
+      }))
+      .sort((a, b) => Number(b.missed || b.wrongs > 0) - Number(a.missed || a.wrongs > 0) || (b.avgMs ?? Infinity) - (a.avgMs ?? Infinity));
     this.emit({
       type: 'over',
       result: {
@@ -446,8 +460,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
         avgRecallMs: this.split.count > 0 ? this.split.recall / this.split.count : null,
         avgExecMs: this.split.count > 0 ? this.split.exec / this.split.count : null,
         avgTotalMs: this.split.all > 0 ? this.split.total / this.split.all : null,
-        slowest,
-        missed: this.missed,
+        pairs,
         bests: Object.fromEntries(this.bests),
       },
     });
