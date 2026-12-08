@@ -3,6 +3,7 @@ import { useStore } from '@tanstack/react-store';
 import { Minus, Plus } from 'lucide-react';
 import { AlgStore } from '@/algs/logic/alg-store';
 import { MoveStore } from '@/algs/logic/use-alg-trainer';
+import { useTrainerLetters } from '@/algs/logic/use-trainer-letters';
 import { haptics } from '@/lib/platform';
 import Sheet from './sheet';
 
@@ -23,11 +24,10 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
   const selectedCases = useStore(AlgStore, state => state.selectedCases);
   const trainInverses = useStore(AlgStore, state => state.trainInverses);
   const chunkSize = useStore(AlgStore, state => state.chunkSize);
-  const algs = useStore(AlgStore, state => state.algs);
+  const loaded = useStore(AlgStore, state => state.algs.length > 0);
   const showMoves = useStore(MoveStore, state => state.showMoves);
-
-  const cases = [...new Set(algs.flatMap(alg => [alg.case.first, alg.case.second]))].sort();
-  const loaded = algs.length > 0;
+  const trainerLetters = useTrainerLetters();
+  const cases = trainerLetters.map(letter => letter.stored);
 
   const toggle = (letter: string) => {
     void haptics.tap();
@@ -52,20 +52,20 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
       <div className="flex flex-col gap-4">
         {loaded ? (
           <div className="grid grid-cols-6 gap-2 font-mono text-lg font-bold" role="group" aria-label="Letters">
-            {cases.map(letter => {
-              const on = selectedCases.includes(letter);
+            {trainerLetters.map(({ stored, shown }) => {
+              const on = selectedCases.includes(stored);
               return (
                 <button
-                  key={letter}
+                  key={stored}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => toggle(letter)}
+                  onClick={() => toggle(stored)}
                   className={cn(
                     'h-12 rounded-xl transition-colors',
                     on ? 'bg-primary text-primary-foreground' : 'border border-default-300 bg-content2 text-default-500'
                   )}
                 >
-                  {letter}
+                  {shown}
                 </button>
               );
             })}

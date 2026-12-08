@@ -1,15 +1,18 @@
 import { Button, cn, Skeleton } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { ArrowRight, Layers, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Layers, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { DrawLiveMoves } from '@/algs/components/live-cube-display';
 import { SPEED_CATEGORIES, type SpeedRange } from '@/algs/logic/alg-stats';
-import { AlgStore, nextAlgs, setCurrentSet, trainSlowCases } from '@/algs/logic/alg-store';
-import { ALG_SETS, type AlgSet } from '@/algs/logic/algs';
+import { AlgStore, drillName, endDrill, setCurrentSet, setShowAlg, skipAlgs, trainSlowCases } from '@/algs/logic/alg-store';
+import { ALG_SETS, type AlgSet } from '@/sheets/model/sets';
 import { useRankedCases, useSetAttempts, useSpeedStats } from '@/algs/logic/use-alg-stats';
 import { MoveStore, retryAlg, useAlgTrainer } from '@/algs/logic/use-alg-trainer';
+import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
+import { useLetters } from '@/lib/cube/letter-scheme-store';
+import { caseLabel } from '@/sheets/model/cases';
 import BTCubeDisplay from '@/components/shared/bt-cube-display';
 import { CubeStore } from '@/lib/cube/smart-cube';
 import { haptics, holdScreenAwake } from '@/lib/platform';
@@ -32,24 +35,33 @@ function CurrentCases() {
   const retries = useStore(AlgStore, state => state.retries);
   const algsLoaded = useStore(AlgStore, state => state.algs.length > 0);
   const selected = useStore(AlgStore, state => state.selectedCases.length);
+  const showAlg = useStore(AlgStore, state => state.showAlg);
+  const drill = useStore(AlgStore, state => state.drill);
+  const letters = useLetters();
 
   let content;
   if (!algsLoaded) {
     content = <Skeleton className="h-14 w-64 rounded-xl" />;
-  } else if (!currentAlgs) {
+  } else if (!currentAlgs && drill?.once) {
     content = (
-      <p className="max-w-[260px] text-center text-[15px] text-default-500">
-        {selected === 0 ? 'Choose some letters to train in the setup sheet.' : 'No algorithms match the selected letters.'}
-      </p>
+      <div className="flex flex-col items-center gap-3">
+        <p className="text-[22px] font-bold">All {drill.keys.length} done</p>
+        <Button variant="flat" radius="full" className="font-semibold" onPress={endDrill}>
+          Back to letters
+        </Button>
+      </div>
     );
+  } else if (!currentAlgs) {
+    content = <p className="text-center text-[15px] text-default-500">{selected === 0 ? 'No letters chosen' : 'No cases for these letters'}</p>;
   } else {
     const len = currentAlgs.length;
+    const current = currentAlgs[Math.min(currentAlgIdx, len - 1)];
     content = (
       <>
         <div className={cn('flex flex-wrap justify-center gap-x-2.5 gap-y-1 font-mono font-extrabold tracking-tight', len > 4 ? 'text-[42px]' : 'text-[54px]')}>
           {currentAlgs.map((alg, idx) => (
             <span
-              key={`${alg.case.first}${alg.case.second}${idx}`}
+              key={`${alg.key}${idx}`}
               className={cn(
                 'px-1',
                 idx < currentAlgIdx && 'text-primary',
@@ -57,18 +69,36 @@ function CurrentCases() {
                 idx > currentAlgIdx && 'text-default-400'
               )}
             >
-              {alg.case.first + alg.case.second}
+              {caseLabel(letters, alg.case)}
             </span>
           ))}
         </div>
-        <span className="text-[13px] text-default-500">
-          Case {Math.min(currentAlgIdx + 1, len)} of {len} · {retries} retr{retries === 1 ? 'y' : 'ies'}
-        </span>
+        {showAlg && (
+          <p className={cn('max-w-full break-words text-center font-mono text-[17px] font-semibold', !current.alg && 'text-default-400')}>
+            {current.alg ?? 'No alg yet'}
+          </p>
+        )}
+        <div className="flex items-center gap-1 text-[13px] text-default-500">
+          <span>
+            {Math.min(currentAlgIdx + 1, len)} of {len} · {retries} retr{retries === 1 ? 'y' : 'ies'}
+          </span>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            radius="full"
+            aria-label={showAlg ? 'Hide alg' : 'Show alg'}
+            aria-pressed={showAlg}
+            onPress={() => setShowAlg(!showAlg)}
+          >
+            {showAlg ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </Button>
+        </div>
       </>
     );
   }
 
-  return <div className="flex min-h-[170px] flex-1 flex-col items-center justify-center gap-3.5 px-4">{content}</div>;
+  return <div className="flex min-h-[170px] flex-1 flex-col items-center justify-center gap-3 px-4">{content}</div>;
 }
 
 function LiveCubeTile() {
@@ -92,6 +122,7 @@ function LiveCubeTile() {
 
 function RecentTile({ onOpen }: { onOpen: () => void }) {
   const attempts = useSetAttempts();
+  const label = useKeyLabel();
   const recent = attempts?.slice(-4).reverse() ?? [];
   return (
     <button type="button" onClick={onOpen} className="flex h-32 flex-col gap-1.5 rounded-[18px] bg-content1 px-3 py-2.5 text-left" aria-label="Recent results. Open all results">
@@ -103,7 +134,7 @@ function RecentTile({ onOpen }: { onOpen: () => void }) {
       <span className="flex w-full flex-col gap-[5px] font-mono text-sm font-semibold">
         {recent.map(result => (
           <span key={result.id} className="flex justify-between">
-            <span>{result.case}</span>
+            <span>{label(result.case)}</span>
             <AttemptTime ms={result.time} />
           </span>
         ))}
@@ -161,6 +192,7 @@ function SpeedCard() {
 
 function FastSlowCard() {
   const ranked = useRankedCases();
+  const label = useKeyLabel();
   const fastest = ranked.slice(0, 4);
   const slowest = ranked.slice(-4).reverse();
 
@@ -184,14 +216,14 @@ function FastSlowCard() {
           <ul className="flex flex-col gap-1.5">
             {fastest.map(([cas, time]) => (
               <li key={cas} className="flex justify-between rounded-lg bg-success/10 px-2.5 py-1.5 text-success-600 dark:text-success">
-                <span>{cas}</span><span>{time.toFixed(2)}s</span>
+                <span>{label(cas)}</span><span>{time.toFixed(2)}s</span>
               </li>
             ))}
           </ul>
           <ul className="flex flex-col gap-1.5">
             {slowest.map(([cas, time]) => (
               <li key={cas} className="flex justify-between rounded-lg bg-danger/10 px-2.5 py-1.5 text-danger">
-                <span>{cas}</span><span>{time.toFixed(2)}s</span>
+                <span>{label(cas)}</span><span>{time.toFixed(2)}s</span>
               </li>
             ))}
           </ul>
@@ -206,6 +238,8 @@ export default function TrainerScreen() {
   const navigate = useNavigate();
   const currentSet = useStore(AlgStore, state => state.currentSet);
   const selected = useStore(AlgStore, state => state.selectedCases.length);
+  const drill = useStore(AlgStore, state => state.drill);
+  const drillLeft = useStore(AlgStore, state => state.drillLeft.length);
   const [setupOpen, setSetupOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
 
@@ -227,14 +261,23 @@ export default function TrainerScreen() {
           >
             <Layers className="h-[18px] w-[18px]" />
           </button>
-          <button
-            type="button"
-            onClick={() => setSetupOpen(true)}
-            className="flex h-10 items-center gap-1.5 rounded-full border border-default-200 bg-content1 px-3.5 text-sm font-semibold active:opacity-70"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            {selected === 0 ? 'Choose letters' : `${selected} letter${selected === 1 ? '' : 's'}`}
-          </button>
+          {drill ? (
+            <span className="flex h-10 items-center gap-1 rounded-full bg-primary/15 pl-3.5 pr-1 text-sm font-semibold text-primary">
+              {drillName(drill, drillLeft)}
+              <button type="button" aria-label="Stop training these cases" onClick={endDrill} className="flex h-8 w-8 items-center justify-center rounded-full active:bg-primary/20">
+                <X className="h-4 w-4" />
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="flex h-10 items-center gap-1.5 rounded-full border border-default-200 bg-content1 px-3.5 text-sm font-semibold active:opacity-70"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {selected === 0 ? 'Choose letters' : `${selected} letter${selected === 1 ? '' : 's'}`}
+            </button>
+          )}
         </div>
       </header>
       <Segmented<AlgSet>
@@ -270,7 +313,7 @@ export default function TrainerScreen() {
           endContent={<ArrowRight className="h-5 w-5" />}
           onPress={() => {
             void haptics.tap();
-            nextAlgs();
+            skipAlgs();
           }}
         >
           Next set

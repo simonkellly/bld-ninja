@@ -2,7 +2,7 @@ import { useStore } from '@tanstack/react-store';
 import type { CubeMoveEvent } from 'btcube-web';
 import { cube3x3x3 } from 'cubing/puzzles';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { algCaseKey, isCaseSelected, recentMedians } from '@/algs/logic/alg-stats';
+import { isCaseSelected, recentMedians } from '@/algs/logic/alg-stats';
 import { AlgStore } from '@/algs/logic/alg-store';
 import { executionTime, recordAttempt, recordInverse } from '@/algs/logic/attempts';
 import { useSetAttempts } from '@/algs/logic/use-alg-stats';
@@ -22,7 +22,7 @@ export function useStackPool(): PoolAlg[] {
   const selected = useStore(AlgStore, s => s.selectedCases);
   const inverses = useStore(AlgStore, s => s.trainInverses);
   return useMemo(() => {
-    const all = algs.filter(alg => alg.alg).map(alg => ({ caseKey: algCaseKey(alg), alg: alg.alg }));
+    const all = algs.flatMap(c => (c.alg ? [{ caseKey: c.key, alg: c.alg }] : []));
     const chosen = selected.length > 0 ? all.filter(p => isCaseSelected(p.caseKey, selected, inverses)) : [];
     return chosen.length >= 2 ? chosen : all;
   }, [algs, selected, inverses]);
@@ -120,7 +120,8 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     run.setHooks({
       onEvent,
       measure: moves => executionTime(moves),
-      onAttempt: ({ caseKey, execMs, retries, firstCase }) => void recordAttempt({ set, caseKey, firstCase, retries, time: execMs, run: runStartRef.current }),
+      onAttempt: ({ caseKey, moves, execMs, retries, firstCase }) =>
+        void recordAttempt({ set, caseKey, firstCase, retries, time: execMs, run: runStartRef.current, moves: moves.map(m => m.move) }),
       onInverse: caseKey => void recordInverse(set, caseKey),
     });
   }, [run, set]);

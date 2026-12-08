@@ -7,6 +7,8 @@ import { useReanalyseAll } from '@/timer/logic/solve-actions';
 import DrawScramble from '@/components/shared/draw-scramble';
 import { algDb } from '@/algs/logic/alg-db';
 import { useAlgLookup } from '@/algs/logic/use-alg-lookup';
+import { useLetters } from '@/lib/cube/letter-scheme-store';
+import { keyLabel } from '@/sheets/model/cases';
 import { analyseAlgSet, dnfAlgIssues, dnfReasonCounts, overviewStats, type SetAnalysis } from '@/analysis/compute';
 import { layoutSwitch } from '@/lib/layout-switch';
 import InsightsScreen from '@/mobile/screens/insights-screen';
@@ -43,13 +45,14 @@ function CaseRow({ section, caseKey, alg, detail, trailing }: {
   detail?: ReactNode;
   trailing: ReactNode;
 }) {
+  const letters = useLetters();
   return (
     <Card className={`border ${section.border} transition-colors`}>
       <CardBody>
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <CaseTooltip alg={alg}>
-              <div className={`font-mono cursor-pointer ${section.text} transition-colors`}>{caseKey}</div>
+              <div className={`font-mono cursor-pointer ${section.text} transition-colors`}>{keyLabel(section.set, letters, caseKey)}</div>
             </CaseTooltip>
             {detail && <div className="text-sm text-default-500 mt-1">{detail}</div>}
           </div>

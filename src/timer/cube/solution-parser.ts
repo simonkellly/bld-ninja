@@ -631,3 +631,11 @@ export async function optimizeConsecutiveAlgs(
 
   return optimized;
 }
+
+/** Notates the moves of a single alg the way solve reconstructions do, or null if they are not exactly one alg. */
+export async function notateExecution(moves: readonly string[]): Promise<string | null> {
+  if (moves.length === 0) return null;
+  const puzzle = await cube3x3x3.kpuzzle();
+  const algs = await extractAlgs([...moves]);
+  return algs.length === 1 ? makeAlgToComm(algs[0], puzzle)[0] : null;
+}

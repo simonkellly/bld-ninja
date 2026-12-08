@@ -1,5 +1,5 @@
 import type { KPuzzle, KTransformation } from 'cubing/kpuzzle';
-import { sameCornersAndEdges } from './transform';
+import { sameCornersAndEdges } from '@/lib/cube/transformation';
 
 export type MoveLike = { move: string };
 

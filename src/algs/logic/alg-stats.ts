@@ -1,12 +1,10 @@
-import type { Alg } from "./algs";
+import type { TrainerCase } from "./algs";
 import type { AlgAttempt } from "./alg-db";
 
 /** Whether a case is being trained: its first letter is selected, or its second when training inverses. */
 export function isCaseSelected(caseKey: string, selected: string[], inverse: boolean) {
   return selected.includes(caseKey[0]) || (inverse && selected.includes(caseKey[1]));
 }
-
-export const algCaseKey = (alg: Alg) => alg.case.first + alg.case.second;
 
 /** All attempts when nothing is selected, otherwise only the selected cases. */
 export function filterAttemptsForSelection(attempts: AlgAttempt[], selected: string[], inverse: boolean) {
@@ -39,10 +37,10 @@ export function rankCases(attempts: AlgAttempt[], useMedian = true): [string, nu
 }
 
 /** `chunkSize` random algs from the 8 slowest ranked cases. */
-export function pickSlowCases(rankedCases: [string, number][], algs: Alg[], chunkSize: number) {
+export function pickSlowCases(rankedCases: [string, number][], algs: TrainerCase[], chunkSize: number) {
   const slowAlgs = rankedCases
     .slice(-8)
-    .map(([caseKey]) => algs.find(alg => algCaseKey(alg) === caseKey))
+    .map(([caseKey]) => algs.find(alg => alg.key === caseKey))
     .filter(alg => alg !== undefined);
   return Array.from({ length: chunkSize }, () => slowAlgs[Math.floor(Math.random() * slowAlgs.length)]);
 }
@@ -62,8 +60,8 @@ export function speedRangeStart(range: SpeedRange, now = Date.now()) {
 }
 
 /** How many cases have a best time in each speed band, plus how many have no attempts yet. */
-export function speedDistribution(attempts: AlgAttempt[], algs: Alg[], selected: string[], inverse: boolean) {
-  const selectedAlgs = algs.filter(alg => isCaseSelected(algCaseKey(alg), selected, inverse));
+export function speedDistribution(attempts: AlgAttempt[], algs: TrainerCase[], selected: string[], inverse: boolean) {
+  const selectedAlgs = algs.filter(alg => isCaseSelected(alg.key, selected, inverse));
   const caseCount = (selectedAlgs.length > 0 ? selectedAlgs : algs).length;
 
   const bestTimes = new Map<string, number>();

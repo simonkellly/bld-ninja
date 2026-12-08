@@ -1,11 +1,12 @@
 import { cn } from '@heroui/react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { ChartNoAxesColumn, List, Target, Timer } from 'lucide-react';
+import { ChartNoAxesColumn, Grid3x3, List, Target, Timer } from 'lucide-react';
 
 const tabs = [
   { to: '/timer', label: 'Timer', Icon: Timer },
   { to: '/solves', label: 'Solves', Icon: List },
   { to: '/algs', label: 'Trainer', Icon: Target },
+  { to: '/sheets', label: 'Sheets', Icon: Grid3x3 },
   { to: '/analysis', label: 'Insights', Icon: ChartNoAxesColumn },
 ] as const;
 
@@ -14,7 +15,7 @@ export default function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="grid flex-none grid-cols-4 border-t border-divider bg-content1/90 px-2 dark:bg-background/90 pt-2 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-md"
+      className="grid flex-none grid-cols-5 border-t border-divider bg-content1/90 px-2 dark:bg-background/90 pt-2 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-md"
     >
       {tabs.map(({ to, label, Icon }) => {
         const active = pathname === to;

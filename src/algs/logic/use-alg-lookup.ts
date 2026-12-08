@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { algCaseKey } from './alg-stats';
-import { getAlgs, type AlgSet } from './algs';
+import type { AlgSet } from '@/sheets/model/sets';
+import { getTrainerCases } from './algs';
 
 const lookups = new Map<AlgSet, Promise<Map<string, string>>>();
 
 function loadLookup(set: AlgSet) {
   let lookup = lookups.get(set);
   if (!lookup) {
-    lookup = getAlgs(set).then(algs => new Map(algs.map(alg => [algCaseKey(alg), alg.alg])));
+    lookup = getTrainerCases(set).then(cases => new Map(cases.flatMap(c => (c.alg ? [[c.key, c.alg] as const] : []))));
     lookup.catch(() => lookups.delete(set));
     lookups.set(set, lookup);
   }

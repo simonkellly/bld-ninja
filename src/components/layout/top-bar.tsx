@@ -102,6 +102,7 @@ function CubeButton() {
 const navLinks = [
   { name: 'Timer', path: '/timer' },
   { name: 'Algs', path: '/algs' },
+  { name: 'Sheets', path: '/sheets' },
   { name: 'Analysis', path: '/analysis' }
 ] as const;
 

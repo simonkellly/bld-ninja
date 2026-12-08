@@ -1,11 +1,12 @@
 import { Button, ButtonGroup, Checkbox, NumberInput, Select, SelectItem, Skeleton } from "@heroui/react";
 import { useStore } from "@tanstack/react-store";
-import { AlgStore, setCurrentSet } from "@/algs/logic/alg-store";
+import { AlgStore, drillName, endDrill, setCurrentSet, setShowAlg } from "@/algs/logic/alg-store";
 import { useCheckbox, CheckboxGroup, Chip, VisuallyHidden, tv } from "@heroui/react";
 import type { CheckboxProps } from "@heroui/react";
 import { Check, X } from "lucide-react";
-import { ALG_SETS } from "@/algs/logic/algs";
+import { ALG_SETS } from "@/sheets/model/sets";
 import { MoveStore } from "@/algs/logic/use-alg-trainer";
+import { useTrainerLetters } from "@/algs/logic/use-trainer-letters";
 
 export const CustomCheckbox = (props: CheckboxProps) => {
   const checkbox = tv({
@@ -66,11 +67,13 @@ export default function CaseSettings() {
   const chunkSize = useStore(AlgStore, state => state.chunkSize);
 
   const showMoves = useStore(MoveStore, state => state.showMoves);
+  const showAlg = useStore(AlgStore, state => state.showAlg);
+  const drill = useStore(AlgStore, state => state.drill);
+  const drillLeft = useStore(AlgStore, state => state.drillLeft.length);
 
-  const algs = useStore(AlgStore, state => state.algs);
-  const algsLoaded = algs.length > 0;
-
-  const cases = [...new Set(algs.flatMap(alg => [alg.case.first, alg.case.second]))].sort();
+  const algsLoaded = useStore(AlgStore, state => state.algs.length > 0);
+  const trainerLetters = useTrainerLetters();
+  const cases = trainerLetters.map(letter => letter.stored);
 
   return (
     <div className='pt-4 flex flex-col gap-3'>
@@ -87,16 +90,23 @@ export default function CaseSettings() {
           </SelectItem>
         ))}
       </Select>
+      {drill && (
+        <div className="flex items-center justify-between gap-2 rounded-large bg-primary/15 py-1.5 pl-3 pr-1.5 font-semibold text-primary">
+          {drillName(drill, drillLeft)}
+          <Button size="sm" variant="light" color="primary" onPress={endDrill}>Stop</Button>
+        </div>
+      )}
       <Skeleton isLoaded={algsLoaded} className="rounded-large">
         <CheckboxGroup
+          isDisabled={drill !== null}
           className="gap-1"
           label="Select cases"
           orientation="horizontal"
           value={selectedCases}
           onChange={(change) => AlgStore.setState((prev) => ({ ...prev, selectedCases: [...change] }))}
         >
-          {cases.map((c) => (
-            <CustomCheckbox key={c} value={c}>{c}</CustomCheckbox>
+          {trainerLetters.map(({ stored, shown }) => (
+            <CustomCheckbox key={stored} value={stored}>{shown}</CustomCheckbox>
           ))}
         </CheckboxGroup>
       </Skeleton>
@@ -112,6 +122,9 @@ export default function CaseSettings() {
       </Skeleton>
       <Checkbox isSelected={trainInverses} onValueChange={(checked) => AlgStore.setState((prev) => ({ ...prev, trainInverses: checked }))}>
         Train inverse cases
+      </Checkbox>
+      <Checkbox isSelected={showAlg} onValueChange={setShowAlg}>
+        Show alg
       </Checkbox>
       <Checkbox isSelected={showMoves} onValueChange={(checked) => MoveStore.setState((prev) => ({ ...prev, showMoves: checked }))}>
         Show current moves on cube

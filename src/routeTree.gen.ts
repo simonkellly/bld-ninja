@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as TimerRouteImport } from './routes/timer'
 import { Route as StackRouteImport } from './routes/stack'
 import { Route as SolvesRouteImport } from './routes/solves'
+import { Route as SheetsRouteImport } from './routes/sheets'
 import { Route as AnalysisRouteImport } from './routes/analysis'
 import { Route as AlgsRouteImport } from './routes/algs'
 import { Route as IndexRouteImport } from './routes/index'
@@ -29,6 +30,11 @@ const StackRoute = StackRouteImport.update({
 const SolvesRoute = SolvesRouteImport.update({
   id: '/solves',
   path: '/solves',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SheetsRoute = SheetsRouteImport.update({
+  id: '/sheets',
+  path: '/sheets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnalysisRoute = AnalysisRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/algs': typeof AlgsRoute
   '/analysis': typeof AnalysisRoute
+  '/sheets': typeof SheetsRoute
   '/solves': typeof SolvesRoute
   '/stack': typeof StackRoute
   '/timer': typeof TimerRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/algs': typeof AlgsRoute
   '/analysis': typeof AnalysisRoute
+  '/sheets': typeof SheetsRoute
   '/solves': typeof SolvesRoute
   '/stack': typeof StackRoute
   '/timer': typeof TimerRoute
@@ -68,22 +76,39 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/algs': typeof AlgsRoute
   '/analysis': typeof AnalysisRoute
+  '/sheets': typeof SheetsRoute
   '/solves': typeof SolvesRoute
   '/stack': typeof StackRoute
   '/timer': typeof TimerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/algs' | '/analysis' | '/solves' | '/stack' | '/timer'
+  fullPaths:
+    | '/'
+    | '/algs'
+    | '/analysis'
+    | '/sheets'
+    | '/solves'
+    | '/stack'
+    | '/timer'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/algs' | '/analysis' | '/solves' | '/stack' | '/timer'
-  id: '__root__' | '/' | '/algs' | '/analysis' | '/solves' | '/stack' | '/timer'
+  to: '/' | '/algs' | '/analysis' | '/sheets' | '/solves' | '/stack' | '/timer'
+  id:
+    | '__root__'
+    | '/'
+    | '/algs'
+    | '/analysis'
+    | '/sheets'
+    | '/solves'
+    | '/stack'
+    | '/timer'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlgsRoute: typeof AlgsRoute
   AnalysisRoute: typeof AnalysisRoute
+  SheetsRoute: typeof SheetsRoute
   SolvesRoute: typeof SolvesRoute
   StackRoute: typeof StackRoute
   TimerRoute: typeof TimerRoute
@@ -110,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/solves'
       fullPath: '/solves'
       preLoaderRoute: typeof SolvesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sheets': {
+      id: '/sheets'
+      path: '/sheets'
+      fullPath: '/sheets'
+      preLoaderRoute: typeof SheetsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/analysis': {
@@ -140,6 +172,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlgsRoute: AlgsRoute,
   AnalysisRoute: AnalysisRoute,
+  SheetsRoute: SheetsRoute,
   SolvesRoute: SolvesRoute,
   StackRoute: StackRoute,
   TimerRoute: TimerRoute,

@@ -3,8 +3,10 @@ import { RefreshCw } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState, type ReactNode } from 'react';
 import { algDb } from '@/algs/logic/alg-db';
-import type { AlgSet } from '@/algs/logic/algs';
+import type { AlgSet } from '@/sheets/model/sets';
 import { useAlgLookup } from '@/algs/logic/use-alg-lookup';
+import { useLetters } from '@/lib/cube/letter-scheme-store';
+import { keyLabel } from '@/sheets/model/cases';
 import { analyseAlgSet, dnfAlgIssues, dnfReasonCounts, overviewStats, type SetAnalysis } from '@/analysis/compute';
 import DrawScramble from '@/components/shared/draw-scramble';
 import { useReanalyseAll } from '@/timer/logic/solve-actions';
@@ -125,6 +127,7 @@ export default function InsightsScreen() {
     [set, algAttempts, inversePerformed]
   );
   const lookup = useAlgLookup(set);
+  const letters = useLetters();
 
   let list: ReactNode;
   if (section === 'dnf') {
@@ -144,7 +147,7 @@ export default function InsightsScreen() {
   } else {
     const rows = METRICS[metric].rows(setAnalysis);
     list = rows.length === 0 ? <Empty>{METRICS[metric].empty}</Empty> : rows.map(row => (
-      <ExpandableRow key={row.case} title={row.case} alg={lookup?.get(row.case)} subtitle={row.subtitle} trailing={row.trailing} />
+      <ExpandableRow key={row.case} title={set ? keyLabel(set, letters, row.case) : row.case} alg={lookup?.get(row.case)} subtitle={row.subtitle} trailing={row.trailing} />
     ));
   }
 

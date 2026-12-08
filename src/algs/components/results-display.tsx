@@ -1,5 +1,6 @@
 import { algDb } from "@/algs/logic/alg-db";
 import { useSetAttempts } from "@/algs/logic/use-alg-stats";
+import { useKeyLabel } from "@/algs/logic/use-trainer-letters";
 import { Button, Card, CardBody, CardHeader, Chip, ScrollShadow } from "@heroui/react";
 import { Trash } from "lucide-react";
 
@@ -20,6 +21,7 @@ function getTimeColor(seconds: number) {
 
 function ResultsList() {
   const results = useSetAttempts();
+  const label = useKeyLabel();
 
   return (
     <>
@@ -35,7 +37,7 @@ function ResultsList() {
                   variant="faded"
                   size="md"
                 >
-                  {result.case}: {timeInSeconds.toFixed(2)}s
+                  {label(result.case)}: {timeInSeconds.toFixed(2)}s
                 </Chip>
                 <Button
                   variant="bordered"

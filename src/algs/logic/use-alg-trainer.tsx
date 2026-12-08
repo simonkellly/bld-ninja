@@ -2,12 +2,14 @@ import { CubeStore } from "@/lib/cube/smart-cube";
 import { useStore } from "@tanstack/react-store";
 import type { CubeMoveEvent } from "btcube-web";
 import { useCallback, useEffect } from "react";
-import { AlgStore, nextAlgs } from "@/algs/logic/alg-store";
+import { AlgStore, completeDrillCase, loadAlgs, nextAlgs, skipAlgs } from "@/algs/logic/alg-store";
 import { cube3x3x3 } from "cubing/puzzles";
 import type { KPuzzle } from "cubing/kpuzzle";
 import { shouldIgnoreEvent } from "@/lib/ui/keyboard";
 import { executionTime, recordAttempt, recordInverse } from "@/algs/logic/attempts";
-import { sameCornersAndEdges } from "@/algs/logic/transform";
+import { LetterSchemeStore, lettersOf } from "@/lib/cube/letter-scheme-store";
+import { caseLabel, inverseOf, sameCase } from "@/sheets/model/cases";
+import { identifyTransformation } from "@/sheets/model/identify";
 import { addToast } from "@heroui/react";
 import { Store } from "@tanstack/react-store";
 import { persistStore, readStorage } from "@/lib/storage";
@@ -43,21 +45,23 @@ async function processCubeMoves(kpuzzle: KPuzzle, moves: CubeMoveEvent[]) {
   const alg = algs[currentAlgIdx];
   const retries = AlgStore.state.retries;
 
-  const caseTransform = kpuzzle.algToTransformation(alg.alg);
-  const movesTransform = kpuzzle.algToTransformation(moves.map(m => m.move).join(" "));
-
-  if (!sameCornersAndEdges(caseTransform, movesTransform)) {
-    if (sameCornersAndEdges(caseTransform, movesTransform.invert())) {
+  // Judged by what the moves do, not by the sheet's alg, so any alg for the case counts (and a case with no alg yet can be trained).
+  const set = AlgStore.state.currentSet;
+  const done = identifyTransformation(kpuzzle.algToTransformation(moves.map(m => m.move).join(" ")));
+  if (done?.set !== set) return;
+  if (!sameCase(done.case, alg.case)) {
+    if (sameCase(done.case, inverseOf(alg.case))) {
       addToast({
         title: "Inverse",
-        description: `You did the inverse of the alg ${alg.case.first + alg.case.second}`,
+        description: `You did the inverse of ${caseLabel(lettersOf(LetterSchemeStore.state), alg.case)}`,
         color: "primary",
         variant: "solid",
       });
-      await recordInverse(AlgStore.state.currentSet, alg.case.first + alg.case.second);
+      await recordInverse(set, alg.key);
     }
     return;
   }
+  completeDrillCase(alg.key);
   if (currentAlgIdx >= algs.length - 1) {
     nextAlgs();
   } else {
@@ -65,11 +69,12 @@ async function processCubeMoves(kpuzzle: KPuzzle, moves: CubeMoveEvent[]) {
   }
 
   await recordAttempt({
-    set: AlgStore.state.currentSet,
-    caseKey: alg.case.first + alg.case.second,
+    set,
+    caseKey: alg.key,
     firstCase: currentAlgIdx === 0,
     retries,
     time: executionTime(moves),
+    moves: moves.map(m => m.move),
   });
 }
 
@@ -102,10 +107,14 @@ export function useAlgTrainer() {
   const selectedCases = useStore(AlgStore, state => state.selectedCases);
   const trainInverses = useStore(AlgStore, state => state.trainInverses);
   const chunkSize = useStore(AlgStore, state => state.chunkSize);
+  const drill = useStore(AlgStore, state => state.drill);
+
+  // The sheet changes as the solver solves and picks algs, so read it afresh whenever the trainer opens.
+  useEffect(() => void loadAlgs(), []);
 
   useEffect(() => {
     nextAlgs();
-  }, [algs, selectedCases, trainInverses, chunkSize]);
+  }, [algs, selectedCases, trainInverses, chunkSize, drill]);
 
   const currentAlgs = useStore(AlgStore, state => state.currentAlgs);
   const currentAlgIdx = useStore(AlgStore, state => state.currentAlgIdx);
@@ -135,7 +144,7 @@ export function useAlgTrainer() {
         retryAlg();
         break;
       case "Enter":
-        nextAlgs();
+        skipAlgs();
         break;
     }
   }, []);

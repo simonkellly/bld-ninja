@@ -23,7 +23,9 @@ Check it out [here](https://simonkellly.github.io/bld-ninja/)
 - [X] Standard timer functionality
 - [X] DNF Analysis
 - [X] In solve case timing
-- [ ] Algsheet importing and generation
+- [X] Alg sheets built from your solves, with letter schemes and CSV export
+- [X] See which algs differ from the default sheet, and train any group of cases from the sheet
+- [ ] Alg sheet importing
 - [X] Reconstruction export
 - [X] Fully featured alg trainer
 

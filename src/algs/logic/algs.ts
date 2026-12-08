@@ -1,25 +1,16 @@
-import { fetchGoogleSheet } from "@/algs/logic/sheets-tools";
+import { storedKey, type Case } from '@/sheets/model/cases';
+import type { AlgSet } from '@/sheets/model/sets';
+import { resolveSheet } from '@/sheets/model/sheet';
+import { loadSheet } from '@/sheets/use-sheet';
 
-export const ALG_SETS = ['UFR Corners', 'UF Edges'] as const;
-export type AlgSet = (typeof ALG_SETS)[number];
+/** A case to train: its stored key (storage letters), its stickers and the sheet's alg, if there is one. */
+export type TrainerCase = { key: string; case: Case; alg: string | null };
 
-export type Alg = {
-  case: {
-    first: string;
-    second: string;
-  };
-  alg: string;
-}
-
-export async function getAlgs(set: AlgSet): Promise<Alg[]> {
-  const algs = await fetchGoogleSheet(set);
-  return algs.algs.map((alg) => {
-    return {
-      case: {
-        first: alg.case.first,
-        second: alg.case.second,
-      },
-      alg: alg.string!,
-    }
-  })
+/** Every case of a set with the solver's sheet alg (filled out by the default sheet). */
+export async function getTrainerCases(set: AlgSet): Promise<TrainerCase[]> {
+  return [...resolveSheet(await loadSheet(set)).values()].map(entry => ({
+    key: storedKey(entry.case),
+    case: entry.case,
+    alg: entry.cell?.alg ?? null,
+  }));
 }

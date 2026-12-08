@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { cube3x3x3 } from "cubing/puzzles";
-import { sameCornersAndEdges } from "../src/algs/logic/transform";
+import { sameCornersAndEdges } from "../src/lib/cube/transformation";
 import { AlgMatcher } from "../src/algs/logic/alg-matcher";
 import { grow, resolveDrop, SNAP } from "../src/stack/model/geometry";
 import { CommJudge, WRONG_GRACE_MS } from "../src/stack/model/judge";

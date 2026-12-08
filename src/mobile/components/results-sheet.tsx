@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlgStore } from '@/algs/logic/alg-store';
 import { type AttemptSession, deleteAttempt, deleteSession, groupSessions } from '@/algs/logic/attempt-sessions';
 import { useSetAttempts } from '@/algs/logic/use-alg-stats';
+import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
 import { haptics } from '@/lib/platform';
 import Sheet from './sheet';
 
@@ -75,6 +76,7 @@ const ROWS = 30;
 
 function SessionCard({ session, open, onToggle, onDelete }: { session: AttemptSession; open: boolean; onToggle: () => void; onDelete: () => void }) {
   const [all, setAll] = useState(false);
+  const label = useKeyLabel();
   const count = session.attempts.length;
   const newestFirst = useMemo(() => [...session.attempts].reverse(), [session.attempts]);
   const rows = all ? newestFirst : newestFirst.slice(0, ROWS);
@@ -101,10 +103,10 @@ function SessionCard({ session, open, onToggle, onDelete }: { session: AttemptSe
         <div className="border-t border-divider">
           {rows.map(result => (
             <div key={result.id} className="flex items-center gap-3 border-b border-divider py-0.5 pl-3.5 pr-0.5 last:border-b-0">
-              <span className="flex-1 font-mono text-base font-semibold">{result.case}</span>
+              <span className="flex-1 font-mono text-base font-semibold">{label(result.case)}</span>
               {result.retries > 0 && <span className="text-[12px] font-medium text-default-400">+{result.retries}</span>}
               <AttemptTime ms={result.time} className="font-mono text-base font-semibold" />
-              <DeleteButton label={`Delete ${result.case} result`} onDelete={() => void deleteAttempt(result.id!)} />
+              <DeleteButton label={`Delete ${label(result.case)} result`} onDelete={() => void deleteAttempt(result.id!)} />
             </div>
           ))}
           {!all && count > ROWS && (
