@@ -5,19 +5,11 @@ export type MoveLike = { move: string };
 
 export type AlgMatch<T, E extends MoveLike> = {
   id: T;
-  /** The moves that made up the match, oldest first. */
   moves: E[];
 };
 
 const MAX_BUFFER = 48;
 
-/**
- * Watches a stream of cube moves for any of a set of candidate algs.
- *
- * A candidate matches when some suffix of the moves since the last match has
- * the same effect on corners and edges. A fumbled start followed by a clean
- * execution still counts, and the alg can be done from any cube state.
- */
 export class AlgMatcher<T, E extends MoveLike = MoveLike> {
   private buffer: { event: E; transform: KTransformation }[] = [];
   private candidates: { id: T; transform: KTransformation }[] = [];

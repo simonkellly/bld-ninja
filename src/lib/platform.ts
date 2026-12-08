@@ -11,10 +11,6 @@ function subscribeToMobile(callback: () => void) {
   return () => mobileQuery.removeEventListener('change', callback);
 }
 
-/**
- * The phone layout is used in the native app and on narrow browser windows
- * (e.g. Chrome on Android, which does have Web Bluetooth).
- */
 export function useIsMobile() {
   return useSyncExternalStore(subscribeToMobile, () => isNative || mobileQuery.matches);
 }
@@ -42,7 +38,6 @@ function setKeepAwake(awake: boolean) {
 
 let awakeHolders = 0;
 
-/** Reference-counted screen wake lock. Returns a release function. */
 export function holdScreenAwake() {
   if (++awakeHolders === 1) setKeepAwake(true);
   let released = false;
@@ -53,7 +48,6 @@ export function holdScreenAwake() {
   };
 }
 
-/** Opens a link in an in-app Safari sheet on iOS, or a new tab on the web. */
 export async function openExternal(url: string) {
   if (!isNative) {
     window.open(url, '_blank', 'noopener,noreferrer');

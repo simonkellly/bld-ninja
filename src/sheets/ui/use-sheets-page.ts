@@ -13,10 +13,6 @@ import { STATUS_STYLE } from './status-style';
 
 type Focus = { set: AlgSet; first: Sticker | null; filter: CaseStatus | null; selected: Case | null };
 
-/**
- * What the sheets page shows: the set's resolved sheet, and the cases listed,
- * either one first letter's or every case with a status.
- */
 export function useSheetsPage() {
   const set = useStore(SheetSettingsStore, state => state.set);
   const showDefaults = useStore(SheetSettingsStore, state => state.includeDefaults);
@@ -25,7 +21,6 @@ export function useSheetsPage() {
   const resolved = useMemo(() => (sheet ? resolveSheet(sheet) : undefined), [sheet]);
   const navigate = useNavigate();
 
-  // Focus belongs to one set; switching sets starts again from its first letter.
   const [focus, setFocus] = useState<Focus>({ set, first: null, filter: null, selected: null });
   const current = focus.set === set ? focus : { set, first: null, filter: null, selected: null };
   const targets = useMemo(() => targetsByLetter(set, letters), [set, letters]);
@@ -58,15 +53,11 @@ export function useSheetsPage() {
     filter: current.filter,
     selected: current.selected,
     listed,
-    /** What the listed cases are called, in the list's heading and the trainer. */
     listName,
-    /** Shows one first letter's cases, leaving any status filter. */
     selectFirst: (sticker: Sticker) => setFocus({ ...current, first: sticker, filter: null }),
-    /** Lists every case with a status, or one letter's cases when there is none. */
     setFilter: (filter: CaseStatus | null) => setFocus({ ...current, filter }),
     selectCase: (c: Case) => setFocus({ ...current, first: current.filter ? first : c.first, selected: c }),
     closeCase: () => setFocus({ ...current, selected: null }),
-    /** Trains the listed cases. Ones not done yet are worked through once each, so training them fills in the sheet. */
     trainListed: () => train(listName, listed, current.filter === 'unseen'),
     trainCase: (entry: SheetEntry) => train(caseLabel(letters, entry.case), [entry], false),
   };

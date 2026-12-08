@@ -33,7 +33,6 @@ function formatWhen(timestamp: number) {
   return `${date.format(at)}, ${clock.format(at)}`;
 }
 
-/** A bin button that asks once more before deleting: the first tap arms it, the second deletes. */
 function DeleteButton({ label, confirmLabel, onDelete }: { label: string; confirmLabel?: string; onDelete: () => void }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -120,10 +119,6 @@ function SessionCard({ session, open, onToggle, onDelete }: { session: AttemptSe
   );
 }
 
-/**
- * The set's full history as sessions (a sitting at the trainer, or one Stack
- * run), each removable at once or result by result.
- */
 export default function ResultsSheet({ isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (open: boolean) => void }) {
   const attempts = useSetAttempts();
   const currentSet = useStore(AlgStore, state => state.currentSet);

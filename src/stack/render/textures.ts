@@ -1,10 +1,5 @@
 import { DataTexture, RGBAFormat } from 'three';
 
-/**
- * A soft contact shadow: white with an alpha that fades from the middle out,
- * either round or a rounded square (for the foot of a square tower). `inner`
- * is how far out (0–1) it stays fully dark before fading.
- */
 export function shadowTexture(shape: 'round' | 'square' = 'round', inner = 0, size = 64) {
   const data = new Uint8Array(size * size * 4);
   const power = shape === 'square' ? 4 : 2;

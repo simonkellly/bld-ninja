@@ -9,7 +9,6 @@ type StatusFilterProps = {
   className?: string;
 };
 
-/** Which cases the list shows: one letter's (All), or every case with a status. Also the overview's key. */
 export default function StatusFilter({ resolved, filter, onChange, className }: StatusFilterProps) {
   const counts = statusCounts(resolved);
   const options = [

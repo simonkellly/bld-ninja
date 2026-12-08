@@ -1,11 +1,11 @@
 import { Button, ButtonGroup, Checkbox, NumberInput, Select, SelectItem, Skeleton } from "@heroui/react";
 import { useStore } from "@tanstack/react-store";
-import { AlgStore, drillName, endDrill, setCurrentSet, setShowAlg } from "@/algs/logic/alg-store";
+import { AlgStore, drillName, endDrill, MAX_CHUNK, setChunkSize, setCurrentSet, setSelectedCases, setShowAlg, setTrainInverses } from "@/algs/logic/alg-store";
 import { useCheckbox, CheckboxGroup, Chip, VisuallyHidden, tv } from "@heroui/react";
 import type { CheckboxProps } from "@heroui/react";
 import { Check, X } from "lucide-react";
 import { ALG_SETS } from "@/sheets/model/sets";
-import { MoveStore } from "@/algs/logic/use-alg-trainer";
+import { MoveStore, setShowMoves } from "@/algs/logic/use-alg-trainer";
 import { useTrainerLetters } from "@/algs/logic/use-trainer-letters";
 
 export const CustomCheckbox = (props: CheckboxProps) => {
@@ -103,7 +103,7 @@ export default function CaseSettings() {
           label="Select cases"
           orientation="horizontal"
           value={selectedCases}
-          onChange={(change) => AlgStore.setState((prev) => ({ ...prev, selectedCases: [...change] }))}
+          onChange={(change) => setSelectedCases([...change])}
         >
           {trainerLetters.map(({ stored, shown }) => (
             <CustomCheckbox key={stored} value={stored}>{shown}</CustomCheckbox>
@@ -112,30 +112,30 @@ export default function CaseSettings() {
       </Skeleton>
       <Skeleton isLoaded={algsLoaded} className="rounded-large">
         <ButtonGroup fullWidth>
-          <Button variant="bordered" onPress={() => AlgStore.setState((prev) => ({ ...prev, selectedCases: [] }))}>
+          <Button variant="bordered" onPress={() => setSelectedCases([])}>
             Clear
           </Button>
-          <Button variant="solid" onPress={() => AlgStore.setState((prev) => ({ ...prev, selectedCases: cases }))}>
+          <Button variant="solid" onPress={() => setSelectedCases(cases)}>
             Select All
           </Button>
         </ButtonGroup>
       </Skeleton>
-      <Checkbox isSelected={trainInverses} onValueChange={(checked) => AlgStore.setState((prev) => ({ ...prev, trainInverses: checked }))}>
+      <Checkbox isSelected={trainInverses} onValueChange={setTrainInverses}>
         Train inverse cases
       </Checkbox>
       <Checkbox isSelected={showAlg} onValueChange={setShowAlg}>
         Show alg
       </Checkbox>
-      <Checkbox isSelected={showMoves} onValueChange={(checked) => MoveStore.setState((prev) => ({ ...prev, showMoves: checked }))}>
+      <Checkbox isSelected={showMoves} onValueChange={setShowMoves}>
         Show current moves on cube
       </Checkbox>
       <NumberInput
         description="Number of cases to train at once"
         label="Chunk size"
         min={1}
-        max={6}
+        max={MAX_CHUNK}
         value={chunkSize}
-        onValueChange={(value) => AlgStore.setState((prev) => ({ ...prev, chunkSize: Math.max(1, Math.min(6, value)) }))}
+        onValueChange={setChunkSize}
       />
     </div>
   );

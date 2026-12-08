@@ -4,12 +4,6 @@ import { clamp } from './pacing';
 
 export type Outcome = 'perfect' | 'ok' | 'slow' | 'wrong';
 
-/**
- * Chooses the next pair. Pairs the player is slow at (from their trainer
- * history) or has never done come up more often. During a run perfect pairs
- * fade, slow or wrong ones are boosted, and a wrong pair is recycled a few
- * blocks later so it gets drilled straight away.
- */
 export class CasePicker {
   private readonly weights = new Map<string, number>();
   private readonly recent: string[] = [];
@@ -21,7 +15,7 @@ export class CasePicker {
     this.pool = pool;
     this.rand = rand;
     const known = pool.map(p => history.get(p.caseKey)).filter((ms): ms is number => ms !== undefined);
-    const typical = known.length > 0 ? median([...known].sort((a, b) => a - b)) : 0;
+    const typical = known.length > 0 ? median(known) : 0;
     for (const { caseKey } of pool) {
       const ms = history.get(caseKey);
       this.weights.set(caseKey, ms === undefined || typical === 0 ? 1.6 : clamp((ms / typical) ** 1.5, 0.6, 3));

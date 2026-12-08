@@ -4,15 +4,8 @@ import { ALG_SETS, type AlgSet } from "@/sheets/model/sets";
 import { isCaseSelected, pickSlowCases } from "@/algs/logic/alg-stats";
 import { persistStore, readStorage } from "@/lib/storage";
 
-/**
- * Cases sent from the sheet to train in place of the chosen letters, until
- * stopped. A drill `once` works through its cases in order, each leaving once
- * it is done (how a solver fills in the cases they have not done yet); other
- * drills draw their cases at random, as letters do.
- */
 export type Drill = { label: string; keys: readonly string[]; once: boolean };
 
-/** "Not done · 12 left" for a drill worked through once, "Changed · 4" for one drawn at random. */
 export function drillName(drill: Drill, left: number) {
   if (drill.once) return `${drill.label} · ${left} left`;
   return drill.keys.length > 1 ? `${drill.label} · ${drill.keys.length}` : drill.label;
@@ -26,11 +19,9 @@ type AlgStore = {
   selectedCases: string[];
   trainInverses: boolean;
   chunkSize: number;
-  /** Show the sheet's alg under the case being trained. */
   showAlg: boolean;
   algs: TrainerCase[];
   drill: Drill | null;
-  /** The cases a `once` drill has still to do, in the order they come up. */
   drillLeft: string[];
 }
 
@@ -50,7 +41,6 @@ export const AlgStore = new Store<AlgStore>({
   chunkSize: saved.chunkSize ?? 4,
   showAlg: saved.showAlg ?? false,
   algs: [],
-  // A drill carries on where it was left, so a long list can be worked through over several sessions.
   drill: Array.isArray(saved.drill?.keys) ? saved.drill : null,
   drillLeft: Array.isArray(saved.drillLeft) ? saved.drillLeft : [],
 });
@@ -65,9 +55,15 @@ persistStore(AlgStore, SETTINGS_KEY, ({ currentSet, selectedCases, trainInverses
   drillLeft,
 }));
 
-export const setShowAlg = (showAlg: boolean) => AlgStore.setState((prev) => ({ ...prev, showAlg }));
+export const MAX_CHUNK = 6;
 
-/** Reads the current set's cases from the solver's sheet, which changes as they solve and train. */
+const updateAlgs = (patch: Partial<AlgStore>) => AlgStore.setState((prev) => ({ ...prev, ...patch }));
+
+export const setShowAlg = (showAlg: boolean) => updateAlgs({ showAlg });
+export const setSelectedCases = (selectedCases: string[]) => updateAlgs({ selectedCases });
+export const setTrainInverses = (trainInverses: boolean) => updateAlgs({ trainInverses });
+export const setChunkSize = (chunkSize: number) => updateAlgs({ chunkSize: Math.max(1, Math.min(MAX_CHUNK, chunkSize)) });
+
 export async function loadAlgs() {
   const startSet = AlgStore.state.currentSet;
   const algs = await getTrainerCases(startSet);
@@ -82,7 +78,6 @@ export function setCurrentSet(set: AlgSet) {
   loadAlgs();
 }
 
-/** Trains exactly these cases, e.g. the ones a solver has not done yet, until the drill is stopped. */
 export function trainCases(set: AlgSet, drill: Drill) {
   AlgStore.setState((prev) => ({
     ...prev,
@@ -95,9 +90,8 @@ export function trainCases(set: AlgSet, drill: Drill) {
   loadAlgs();
 }
 
-export const endDrill = () => AlgStore.setState((prev) => ({ ...prev, drill: null, drillLeft: [] }));
+export const endDrill = () => updateAlgs({ drill: null, drillLeft: [] });
 
-/** Marks a case of a `once` drill done, so it does not come up again. */
 export const completeDrillCase = (key: string) =>
   AlgStore.setState((prev) => (prev.drill?.once ? { ...prev, drillLeft: prev.drillLeft.filter(k => k !== key) } : prev));
 
@@ -123,7 +117,6 @@ export function nextAlgs() {
   startAlgs(Array.from({ length: chunkSize }, () => validCases[Math.floor(Math.random() * validCases.length)]));
 }
 
-/** Moves on without finishing the cases shown; in a `once` drill they go to the back of the list. */
 export function skipAlgs() {
   const shown = new Set(AlgStore.state.currentAlgs?.map(alg => alg.key));
   AlgStore.setState((prev) => ({

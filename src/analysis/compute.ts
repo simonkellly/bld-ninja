@@ -8,7 +8,6 @@ export type RetryCase = { case: string; retries: number };
 export type InverseCase = { case: string; count: number };
 export type SetAnalysis = { slowestCases: SlowCase[]; mostRetries: RetryCase[]; mostInverses: InverseCase[] };
 
-/** Issues caused by execution rather than memo, so worth drilling the alg itself. */
 const EXECUTION_ISSUES: ReadonlySet<AlgIssue> = new Set(['One Move', 'Inverse', 'Bad Execution']);
 
 const TOP_N = 10;

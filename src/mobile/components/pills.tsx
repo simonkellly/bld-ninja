@@ -30,7 +30,6 @@ export function CubePill() {
   if (cube) {
     return (
       <button type="button" onClick={openCubeSheet} className={cn(pill, 'shrink-0')} aria-label={`Cube connected${battery !== undefined ? `, ${battery}% battery` : ''}. Cube settings`}>
-        <span className="h-2 w-2 rounded-full bg-success" />
         <Bluetooth className="h-4 w-4" />
         {battery !== undefined ? `${battery}%` : 'Connected'}
       </button>

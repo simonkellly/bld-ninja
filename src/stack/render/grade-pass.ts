@@ -1,9 +1,5 @@
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
-/**
- * The final colour grade: a gentle vignette, a red edge flash for wrong
- * comms and misses, and desaturation while the tower is in danger.
- */
 export function createGradePass() {
   return new ShaderPass({
     uniforms: {

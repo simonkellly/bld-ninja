@@ -1,19 +1,10 @@
 import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, type IUniform } from 'three';
 
-/**
- * The meadow under the tower: patchwork fields of mown grass, a winding sandy
- * path and a few ponds, all
- * painted in one shader so it stays crisp at any distance with no textures.
- * The same path and pond shapes are exported so props can be placed around them.
- */
-
-/** The direction the backdrop camera faces at rest; the path winds away along it. */
 const FORWARD = [-Math.SQRT1_2, -Math.SQRT1_2] as const;
 const SIDE = [Math.SQRT1_2, -Math.SQRT1_2] as const;
 
 const PATH_HALF_WIDTH = 2.6;
 
-/** Ponds as [forward, side, radius], in the path's frame. */
 const PONDS: [number, number, number][] = [
   [58, -15, 9],
   [122, 19, 14],
@@ -26,7 +17,6 @@ function pathCentre(t: number) {
   return Math.sin(t * 0.035 + 0.6) * 14 + Math.sin(t * 0.09) * 4;
 }
 
-/** Distance from (x, z) to the edge of the path; negative on it. */
 export function pathDistance(x: number, z: number) {
   const t = x * FORWARD[0] + z * FORWARD[1];
   const s = x * SIDE[0] + z * SIDE[1];
@@ -34,19 +24,16 @@ export function pathDistance(x: number, z: number) {
   return Math.abs(s - pathCentre(t)) - PATH_HALF_WIDTH;
 }
 
-/** Distance from (x, z) to the nearest pond's shore; negative in the water. */
 export function pondDistance(x: number, z: number) {
   let d = Infinity;
   for (const [px, pz, r] of pondCentres) d = Math.min(d, Math.hypot(x - px, z - pz) - r);
   return d;
 }
 
-/** Whether a prop of the given radius can stand at (x, z) without touching the path or a pond. */
 export function isClear(x: number, z: number, radius: number) {
   return pathDistance(x, z) > radius + 1.5 && pondDistance(x, z) > radius + 3;
 }
 
-/** The meadow's gentle roll, flattened around the ponds so the water lies level. */
 export function groundHeight(x: number, z: number) {
   const roll = Math.sin(x * 0.05) * Math.cos(z * 0.04) + Math.sin((x + z) * 0.021) * 0.6;
   const level = Math.min(1, Math.max(0, pondDistance(x, z) / 30));
@@ -122,10 +109,8 @@ float gNoise(vec2 p) {
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(gHash(i), gHash(i + vec2(1, 0)), u.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), u.x), u.y);
 }
-// A one-pixel anti-aliased step across an edge at 0.
 float gStep(float d) { float w = fwidth(d) * 0.8 + 1e-5; return smoothstep(-w, w, d); }
 
-// Patchwork fields: the id of the field at p and the distance to its hedge line.
 vec3 fields(vec2 p) {
   vec2 n = floor(p), f = fract(p);
   vec2 mg, mr;
@@ -150,7 +135,6 @@ float pathCentre(float t) { return sin(t * 0.035 + 0.6) * 14.0 + sin(t * 0.09) *
 vec3 meadow(out float water) {
   vec2 p = vGround.xz;
 
-  // Fields, each with its own shade of grass and mowing direction.
   vec3 fld = fields(p / 64.0);
   float id = gHash(fld.xy);
   float id2 = gHash(fld.xy + 3.7);
@@ -162,11 +146,9 @@ vec3 meadow(out float water) {
   float stripeFade = 1.0 - smoothstep(0.1, 0.4, fwidth(along));
   grass *= 1.0 + (stripe - 0.5) * 0.11 * stripeFade;
 
-  // A soft seam where one field meets the next.
   float seam = 0.7 / 64.0;
   grass *= 1.0 - 0.07 * (1.0 - smoothstep(seam, seam * 4.0, fld.z));
 
-  // The sandy path, with a pale kerb and a soft shadow on the grass beside it.
   float t = dot(p, vec2(${glslFloat(FORWARD[0])}, ${glslFloat(FORWARD[1])}));
   float s = dot(p, vec2(${glslFloat(SIDE[0])}, ${glslFloat(SIDE[1])}));
   float pd = t < -30.0 ? 99.0 : abs(s - pathCentre(t)) - ${glslFloat(PATH_HALF_WIDTH)};
@@ -175,7 +157,6 @@ vec3 meadow(out float water) {
   sand = mix(sand, uPathEdge, gStep(pd + 0.45));
   col = mix(col, sand, 1.0 - gStep(pd));
 
-  // Ponds: a sandy shore, foam at the waterline, and water deepening to the middle.
   water = 0.0;
   ${PONDS.map((_, i) => {
     const [x, z, rad] = pondCentres[i];
@@ -194,7 +175,6 @@ vec3 meadow(out float water) {
   }`;
   }).join('\n  ')}
 
-  // Shadows of high clouds drifting across the fields.
   float cloud = smoothstep(0.58, 0.72, gNoise(p * 0.009 + vec2(uTime * 0.012, uTime * 0.007)));
   col *= 1.0 - 0.12 * cloud;
   return col;

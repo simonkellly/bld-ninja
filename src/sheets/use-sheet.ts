@@ -19,21 +19,18 @@ const readSheetData = (set: AlgSet) =>
     sheetDb.picks.where('set').equals(set).toArray(),
   ]).then(([solves, attempts, picks]) => ({ solves, attempts, picks }));
 
-/** The solver's sheet for a set as it stands now. */
 export async function loadSheet(set: AlgSet): Promise<SheetModel> {
   const [data, identify] = await Promise.all([readSheetData(set), loadIdentifier()]);
   return buildSheet(set, data, identify);
 }
 
-/** Identifies the case an alg solves, once the puzzle has loaded. */
 export function useIdentifier() {
   const [identify, setIdentify] = useState<CaseIdentifier>();
-  // A function is state here, so wrap it: setState would call it as an updater.
+  // Wrapped because setState would call a bare function as an updater.
   useEffect(() => void loadIdentifier().then(identify => setIdentify(() => identify)), []);
   return identify;
 }
 
-/** The solver's sheet for a set, kept up to date as solves, attempts and picks change. */
 export function useSheet(set: AlgSet): SheetModel | undefined {
   const identify = useIdentifier();
   const data = useLiveQuery(() => readSheetData(set), [set]);

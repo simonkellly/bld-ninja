@@ -2,15 +2,16 @@ import { cn } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { ArrowLeftRight, Bluetooth, ChevronUp, Crown, Flame, Hand, Pause, Play, RotateCcw, Sparkles, Timer, Volume2, VolumeX, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
 import { StackHudStore } from '../hud';
 import type { StackResult } from '../model/run';
 
-export const safeTop = 'max(env(safe-area-inset-top), 16px)';
-export const safeBottom = 'max(env(safe-area-inset-bottom), 16px)';
+const safeTop = 'max(env(safe-area-inset-top), 16px)';
+const safeBottom = 'max(env(safe-area-inset-bottom), 16px)';
 const INK = 'text-[#18205b]';
 const secs = (ms: number) => (ms / 1000).toFixed(2);
 
-export function IconButton({ label, onPress, children, className }: { label: string; onPress: () => void; children: ReactNode; className?: string }) {
+function IconButton({ label, onPress, children, className }: { label: string; onPress: () => void; children: ReactNode; className?: string }) {
   return (
     <button type="button" aria-label={label} onClick={onPress} className={cn('stack-surface stack-press flex h-11 w-11 items-center justify-center rounded-full bg-white', INK, className)}>
       {children}
@@ -31,8 +32,6 @@ function PlayButton({ label, onPress, disabled }: { label: string; onPress: () =
     </button>
   );
 }
-
-// ------------------------------------------------------------------ start
 
 type StartProps = {
   best: number;
@@ -77,7 +76,6 @@ export function StartOverlay({ best, setLabel, poolSize, cubeName, canPlay, mute
           <button type="button" onClick={onCube} className={cn('stack-surface stack-press flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-3.5 py-3 text-left', INK)}>
             {cubeName ? <Bluetooth className="h-[18px] w-[18px] shrink-0 text-[#22a8ff]" strokeWidth={2.6} /> : <Hand className="h-[18px] w-[18px] shrink-0 text-[#ff3d9e]" strokeWidth={2.6} />}
             <span className="truncate text-[15px] font-extrabold">{cubeName ?? 'Tap mode'}</span>
-            {cubeName && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-[#2fdc7a]" />}
           </button>
           <div className={cn('stack-surface flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3', INK)}>
             <span className="truncate text-[15px] font-extrabold">{setLabel}</span>
@@ -89,11 +87,10 @@ export function StartOverlay({ best, setLabel, poolSize, cubeName, canPlay, mute
   );
 }
 
-// ------------------------------------------------------------------ playing
-
 export function PlayHud({ onPause, onDecline }: { onPause: () => void; onDecline: () => void }) {
   const hud = useStore(StackHudStore);
-  const tapHint = hud.tapMode && (hud.phase === 'play' || hud.reviving);
+  const label = useKeyLabel();
+  const tapHint = hud.tapMode && (hud.phase === 'play' || hud.phase === 'revive');
   return (
     <div className="stack-font pointer-events-none absolute inset-0 flex flex-col text-white">
       <div className="relative flex items-start justify-between px-4" style={{ paddingTop: safeTop }}>
@@ -109,7 +106,7 @@ export function PlayHud({ onPause, onDecline }: { onPause: () => void; onDecline
         {hud.next ? (
           <div key={hud.next} className={cn('stack-pop stack-surface flex h-11 items-center gap-1 rounded-full bg-white pl-2.5 pr-3.5', INK)}>
             <ChevronUp className="h-4 w-4 text-[#18205b]/40" strokeWidth={3} />
-            <span className="text-[17px] font-black tracking-wide">{hud.next}</span>
+            <span className="text-[17px] font-black tracking-wide">{label(hud.next)}</span>
           </div>
         ) : (
           <span className="w-11" />
@@ -120,7 +117,7 @@ export function PlayHud({ onPause, onDecline }: { onPause: () => void; onDecline
         <div className="mt-20 flex justify-center">
           <div key={hud.wrong.key} className="stack-pop stack-pink flex items-center gap-2 rounded-full border-[2.5px] border-white px-4 py-1.5">
             {hud.wrong.inverse ? <ArrowLeftRight className="h-4 w-4" strokeWidth={3} /> : <X className="h-4 w-4" strokeWidth={3.2} />}
-            <span className="text-[17px] font-black tracking-wide">{hud.wrong.did}</span>
+            <span className="text-[17px] font-black tracking-wide">{label(hud.wrong.did)}</span>
           </div>
         </div>
       )}
@@ -136,7 +133,7 @@ export function PlayHud({ onPause, onDecline }: { onPause: () => void; onDecline
       <div className="flex-1" />
 
       <div className="flex flex-col items-center gap-3 px-4" style={{ paddingBottom: safeBottom }}>
-        {hud.reviving && (
+        {hud.phase === 'revive' && (
           <IconButton label="End run" onPress={onDecline} className="stack-pop pointer-events-auto">
             <X className="h-5 w-5" strokeWidth={2.8} />
           </IconButton>
@@ -154,7 +151,6 @@ export function PlayHud({ onPause, onDecline }: { onPause: () => void; onDecline
   );
 }
 
-/** Perfect streak: three pips that fill towards the next grow, and a count past that. */
 function Streak({ streak }: { streak: number }) {
   if (streak < 1) return <span className="h-5" />;
   const filled = ((streak - 1) % 3) + 1;
@@ -167,8 +163,6 @@ function Streak({ streak }: { streak: number }) {
     </div>
   );
 }
-
-// ------------------------------------------------------------------ pause
 
 export function PauseOverlay({ muted, onResume, onQuit, onToggleMute }: { muted: boolean; onResume: () => void; onQuit: () => void; onToggleMute: () => void }) {
   return (
@@ -186,11 +180,9 @@ export function PauseOverlay({ muted, onResume, onQuit, onToggleMute }: { muted:
   );
 }
 
-// ------------------------------------------------------------------ results
-
-function Stat({ icon, tone, value, unit }: { icon: ReactNode; tone: string; value: string; unit?: string }) {
+function Stat({ label, icon, tone, value, unit }: { label: string; icon: ReactNode; tone: string; value: string; unit?: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center gap-1.5">
+    <div role="img" aria-label={`${label}: ${value}${unit ?? ''}`} className="flex flex-1 flex-col items-center gap-1.5">
       <span className="flex h-8 w-8 items-center justify-center rounded-full text-white" style={{ background: tone }}>
         {icon}
       </span>
@@ -202,13 +194,13 @@ function Stat({ icon, tone, value, unit }: { icon: ReactNode; tone: string; valu
   );
 }
 
-type ResultsProps = { result: StackResult; best: number; onAgain: () => void; onDone: () => void; sheetRef: (el: HTMLDivElement | null) => void };
+type RunResultsProps = { result: StackResult; best: number; onAgain: () => void; onDone: () => void; sheetRef: (el: HTMLDivElement | null) => void };
 
-export function ResultsSheet({ result, best, onAgain, onDone, sheetRef }: ResultsProps) {
+export function RunResults({ result, best, onAgain, onDone, sheetRef }: RunResultsProps) {
+  const label = useKeyLabel();
   const perfectRate = result.blocks > 0 ? Math.round((result.perfects / result.blocks) * 100) : 0;
   const missedKeys = new Set(result.missed.map(m => m.caseKey));
   const drill = [...result.missed.map(m => ({ caseKey: m.caseKey, ms: null as number | null })), ...result.slowest.filter(s => !missedKeys.has(s.caseKey))].slice(0, 5);
-  // Cube runs show the comm itself; tap runs show how long each block took.
   const timed = result.avgExecMs ?? result.avgTotalMs;
   const recall = result.avgRecallMs ?? 0;
   const exec = result.avgExecMs ?? 0;
@@ -232,13 +224,13 @@ export function ResultsSheet({ result, best, onAgain, onDone, sheetRef }: Result
         </div>
 
         <div className="mt-5 flex">
-          <Stat tone="#ff3d9e" icon={<Sparkles className="h-4 w-4" strokeWidth={2.6} />} value={`${perfectRate}`} unit="%" />
-          <Stat tone="#ff9f1a" icon={<Flame className="h-4 w-4" strokeWidth={2.6} />} value={`${result.bestStreak}`} />
-          <Stat tone="#22a8ff" icon={<Timer className="h-4 w-4" strokeWidth={2.6} />} value={timed !== null ? secs(timed) : '–'} unit={timed !== null ? 's' : undefined} />
+          <Stat label="Perfect drops" tone="#ff3d9e" icon={<Sparkles className="h-4 w-4" strokeWidth={2.6} />} value={`${perfectRate}`} unit="%" />
+          <Stat label="Best streak" tone="#ff9f1a" icon={<Flame className="h-4 w-4" strokeWidth={2.6} />} value={`${result.bestStreak}`} />
+          <Stat label={result.avgExecMs !== null ? 'Average execution' : 'Average time per block'} tone="#22a8ff" icon={<Timer className="h-4 w-4" strokeWidth={2.6} />} value={timed !== null ? secs(timed) : '–'} unit={timed !== null ? 's' : undefined} />
         </div>
 
         {result.avgExecMs !== null && (
-          <div className="mt-5">
+          <div className="mt-5" role="img" aria-label={`Recall ${secs(recall)}s, execution ${secs(exec)}s`}>
             <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
               <div className="rounded-l-full bg-[#ffb020]" style={{ flex: recall }} />
               <div className="rounded-r-full bg-[#22a8ff]" style={{ flex: exec }} />
@@ -254,7 +246,7 @@ export function ResultsSheet({ result, best, onAgain, onDone, sheetRef }: Result
           <div className="mt-4 flex flex-wrap gap-2">
             {drill.map(pair => (
               <span key={pair.caseKey} className={cn('flex items-center gap-1.5 rounded-full py-1.5 pl-3 pr-3 text-[15px] font-black', pair.ms === null ? 'bg-[#ffe3f1] text-[#e0157f]' : 'bg-[#eef1ff]')}>
-                {pair.caseKey}
+                {label(pair.caseKey)}
                 <span className="text-[13px] font-extrabold opacity-55">{pair.ms === null ? <X className="h-3.5 w-3.5" strokeWidth={3.2} /> : `${secs(pair.ms)}s`}</span>
               </span>
             ))}

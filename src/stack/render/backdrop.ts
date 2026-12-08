@@ -23,7 +23,7 @@ import { BLOCK_H } from '../model/geometry';
 import type { Sky } from './palette';
 import { createGround, groundHeight, isClear, pathDistance, pondDistance } from './ground';
 import { balloonBasket, balloonEnvelope, cloudGeometry, hexGeometry, hillGeometry, seeded, treeGeometry } from './props';
-import { setRim, SoftLight, softMaterial } from './soft-material';
+import { cloudMaterial, setRim, SoftLight, softMaterial } from './soft-material';
 import { shadowTexture } from './textures';
 
 const HILL_BANDS: [string, string, string, string][] = [
@@ -56,14 +56,6 @@ type Cloud = { shape: number; index: number; base: Vector3; scale: number; yaw: 
 const CLOUDS_PER_SHAPE = 5;
 const UP = new Vector3(0, 1, 0);
 
-/**
- * The world far behind the tower, seen through its own perspective camera: a
- * sky dome with the faint triangle lattice of a show arena, striped pastel
- * hills with icing caps, a patchwork meadow of candy trees, soft 3D clouds,
- * hot-air balloons and floating hex platforms. The camera rises (more slowly
- * than the tower) and lifts its gaze, so the world sinks away beneath you
- * and the sky opens up as you climb.
- */
 export class Backdrop {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(42, 1, 0.5, 900);
@@ -81,8 +73,8 @@ export class Backdrop {
   private readonly quat = new Quaternion();
   private readonly pos = new Vector3();
   private readonly scl = new Vector3();
-  private readonly balloons: Drifter[] = [];
-  private readonly hexes: Drifter[] = [];
+  private readonly drifters: Drifter[] = [];
+  private readonly look = new Vector3();
   private readonly geometries: BufferGeometry[] = [];
   private readonly sunDir = new Vector3(-0.5, 0.6, 0.45).normalize();
   private readonly light = new SoftLight(this.sunDir, 0.45, 0.3);
@@ -126,7 +118,6 @@ export class Backdrop {
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
-        // Distance to the nearest edge of a triangular lattice, plus a per-triangle id.
         vec3 triGrid(vec2 p) {
           vec2 s = vec2(p.x + p.y * 0.57735, p.y * 1.1547);
           vec2 i = floor(s);
@@ -141,18 +132,15 @@ export class Backdrop {
           float h = d.y;
           vec3 col = h > 0.12 ? mix(uMid, uTop, smoothstep(0.12, 0.75, h)) : mix(uBottom, uMid, smoothstep(-0.05, 0.12, h));
 
-          // The arena's dome: a faint lattice of triangles, a touch lighter in some cells.
           float az = atan(d.z, d.x);
           vec2 g = vec2(az * 16.0, asin(clamp(h, -1.0, 1.0)) * 16.0);
           vec3 tri = triGrid(g);
           float lattice = smoothstep(0.03, 0.0, tri.x) * 0.045 + (tri.y > 0.7 ? 0.022 : 0.0);
           col += vec3(lattice) * smoothstep(0.03, 0.3, h) * (1.0 - uNight * 0.6);
 
-          // Sun (or moon) with a soft halo.
           float s = max(0.0, dot(d, normalize(uSunDir)));
           col += uSun * (pow(s, 600.0) * 1.6 + pow(s, 40.0) * 0.28 + pow(s, 6.0) * 0.12);
 
-          // Stars once night falls.
           if (uNight > 0.0 && h > 0.0) {
             vec2 sg = vec2(az * 60.0, h * 60.0);
             vec2 cell = floor(sg);
@@ -175,13 +163,10 @@ export class Backdrop {
     this.scene.add(this.dome);
 
     this.propMaterial = this.keep(softMaterial({ light: this.light, vertexColors: true, roughness: 0.55, rimStrength: 0.3, gradient: 0.18 }));
-    // Clouds glow softly from within and pick up a bright rim, so they read as fluffy rather than solid.
-    this.cloudMaterial = this.keep(softMaterial({ light: this.light, color: 0xffffff, roughness: 1, emissive: new Color('#c8d4ff'), emissiveIntensity: 0.22, rimStrength: 0.5, rimPower: 2.2, gradient: 0.2 }));
+    this.cloudMaterial = this.keep(cloudMaterial(this.light));
 
-    // The meadow: patchwork fields, flower beds, a path and ponds.
     this.scene.add(this.ground.mesh);
 
-    // Hills in a wide arc behind the tower, nearer ones smaller.
     for (let i = 0; i < 16; i++) {
       const angle = -Math.PI * 0.75 + (i / 15 - 0.5) * Math.PI * 1.25 + (rand() - 0.5) * 0.12;
       const far = i % 2 === 0;
@@ -197,7 +182,6 @@ export class Backdrop {
       this.scene.add(hill);
     }
 
-    // Candy trees and round bushes dotted across the meadow, each grounded by a soft shadow.
     const shadows: { x: number; z: number; r: number }[] = [];
     const spot = (minDist: number, maxDist: number, spread: number, radius: number) => {
       for (let tries = 0; tries < 20; tries++) {
@@ -236,7 +220,6 @@ export class Backdrop {
         const s = 1.2 + rand() * 1.8;
         const at = spot(65, 240, Math.PI * 0.9, s * 1.6);
         if (!at) continue;
-        // Bushes gather along the path and around the ponds.
         const near = Math.min(pathDistance(at.x, at.z), pondDistance(at.x, at.z));
         if (near > 12 && rand() < 0.75) continue;
         quat.setFromAxisAngle(UP, rand() * Math.PI * 2);
@@ -252,7 +235,6 @@ export class Backdrop {
     this.shadowMaterial = new MeshBasicMaterial({ map: this.blob, color: '#1f5b46', transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const shadowMesh = new InstancedMesh(shadowPlane, this.shadowMaterial, shadows.length);
     shadows.forEach(({ x, z, r }, i) => {
-      // Cast slightly away from the sun.
       const sx = x - this.sunDir.x * r * 0.35;
       const sz = z - this.sunDir.z * r * 0.35;
       shadowMesh.setMatrixAt(i, matrix.compose(new Vector3(sx, groundHeight(sx, sz) + 0.12, sz), quat.identity(), new Vector3(r * 2, 1, r * 2)));
@@ -260,7 +242,6 @@ export class Backdrop {
     shadowMesh.renderOrder = 1;
     this.scene.add(shadowMesh);
 
-    // Clouds at every height, so you climb up through them: a few shapes, instanced.
     const cloudShapes = [0, 1, 2, 3].map(() => this.track(cloudGeometry(rand, 1, 3)));
     this.cloudMeshes = cloudShapes.map(g => {
       const mesh = new InstancedMesh(g, this.cloudMaterial, CLOUDS_PER_SHAPE);
@@ -282,7 +263,6 @@ export class Backdrop {
       });
     }
 
-    // Balloons and floating platforms drifting at mid distance.
     const envelope = this.track(balloonEnvelope());
     const basket = this.track(balloonBasket());
     BALLOON_STRIPES.forEach((stripes, i) => {
@@ -296,7 +276,7 @@ export class Backdrop {
         const base = new Vector3(Math.cos(angle) * dist, 25 + i * 22 + k * 30 + rand() * 10, Math.sin(angle) * dist);
         balloon.position.copy(base);
         this.scene.add(balloon);
-        this.balloons.push({ object: balloon, base, phase: rand() * 10, speed: 0.4, bob: 1.2 });
+        this.drifters.push({ object: balloon, base, phase: rand() * 10, speed: 0.4, bob: 1.2 });
       }
     });
     const hexGeos = ['#ffb35c', '#ff7ab8', '#5fc8ff'].map(rim => this.track(hexGeometry(rim)));
@@ -309,7 +289,7 @@ export class Backdrop {
       const base = new Vector3(Math.cos(angle) * dist, 12 + rand() * 90, Math.sin(angle) * dist);
       hex.position.copy(base);
       this.scene.add(hex);
-      this.hexes.push({ object: hex, base, phase: rand() * 10, speed: 0, bob: 0.8 });
+      this.drifters.push({ object: hex, base, phase: rand() * 10, speed: 0, bob: 0.8 });
     }
   }
 
@@ -328,21 +308,14 @@ export class Backdrop {
     this.camera.updateProjectionMatrix();
   }
 
-  /**
-   * @param climb how high the tower camera is, in world units; the backdrop camera follows at a fraction.
-   * @param orbit the tower camera's orbit, so the world turns with it in the overview.
-   */
   update(dt: number, time: number, climb: number, orbit: number, sky: Sky) {
-    // Near the ground the world is seen from above, close to the tower's own
-    // angle, so the platform sits in the meadow; climbing lifts the view to
-    // the horizon and the sky you are rising into.
     const lift = smoothstep(4, 40, climb / BLOCK_H);
     const height = 22 + climb * 4;
     const yaw = Math.PI * 0.25 + orbit;
-    const look = new Vector3(-Math.cos(yaw), 0, -Math.sin(yaw));
     this.camera.position.set(0, height, 0);
     const pitch = -0.32 + 0.27 * lift;
-    this.camera.lookAt(this.camera.position.clone().add(look.multiplyScalar(Math.cos(pitch))).add(new Vector3(0, Math.sin(pitch), 0)));
+    this.look.set(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch)).add(this.camera.position);
+    this.camera.lookAt(this.look);
     this.dome.position.copy(this.camera.position);
     this.light.update(this.camera, this.fill.copy(sky.mid).lerp(sky.shade, 0.35));
 
@@ -372,7 +345,7 @@ export class Backdrop {
       this.cloudMeshes[cl.shape].setMatrixAt(cl.index, this.matrix.compose(this.pos, this.quat, this.scl));
     }
     for (const m of this.cloudMeshes) m.instanceMatrix.needsUpdate = true;
-    for (const d of [...this.balloons, ...this.hexes]) {
+    for (const d of this.drifters) {
       d.phase += dt;
       d.object.position.set(d.base.x, d.base.y + Math.sin(d.phase * 0.6) * d.bob, d.base.z);
       if (d.speed) d.object.rotation.y = d.phase * 0.08;

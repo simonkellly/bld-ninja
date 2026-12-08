@@ -1,7 +1,6 @@
 import { Store } from '@tanstack/react-store';
 
 type ShellState = {
-  /** Hides the tab bar while a timed attempt is in progress. */
   immersive: boolean;
   cubeSheetOpen: boolean;
   sessionsSheetOpen: boolean;

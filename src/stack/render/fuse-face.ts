@@ -2,10 +2,6 @@ import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 
 const SIZE = 256;
 
-/**
- * The top face of a waiting block: a line of light running around its edge
- * that burns down while the block is in line with the tower.
- */
 export class FuseFace {
   readonly texture: CanvasTexture;
   private readonly canvas: HTMLCanvasElement;
@@ -23,11 +19,6 @@ export class FuseFace {
     this.texture.anisotropy = 4;
   }
 
-  /**
-   * Redraws only when the visible fuse changes.
-   * @param aspect the face's width / depth, so corners stay round on a sliced block.
-   * @param fuse 1 when the block appears, 0 once it starts sliding.
-   */
   draw(aspect: number, fuse: number) {
     const key = `${aspect.toFixed(3)}|${Math.round(fuse * 200)}`;
     if (key === this.key) return;
@@ -47,7 +38,6 @@ export class FuseFace {
     const w = ((SIZE / 2) * 0.84) / sx;
     const h = ((SIZE / 2) * 0.84) / sy;
     const r = Math.min(w, h) * 0.14;
-    // Starts at the top centre and runs clockwise.
     const path = new Path2D();
     path.moveTo(0, -h);
     path.lineTo(w - r, -h);

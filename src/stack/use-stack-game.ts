@@ -6,6 +6,7 @@ import { isCaseSelected, recentMedians } from '@/algs/logic/alg-stats';
 import { AlgStore } from '@/algs/logic/alg-store';
 import { executionTime, recordAttempt, recordInverse } from '@/algs/logic/attempts';
 import { useSetAttempts } from '@/algs/logic/use-alg-stats';
+import { useKeyLabel } from '@/algs/logic/use-trainer-letters';
 import { CubeStore } from '@/lib/cube/smart-cube';
 import { haptics } from '@/lib/platform';
 import { stackAudio } from './audio';
@@ -16,8 +17,7 @@ import { StackScene, type ViewInsets } from './render/scene';
 import { pairBestsFor, saveRun, StackRecordsStore } from './stack-store';
 import { updatePairTag } from './ui/pair-tag';
 
-/** The cases the trainer is set to: the selected letters, or the whole set when none are chosen. */
-export function useStackPool(): PoolAlg[] {
+function useStackPool(): PoolAlg[] {
   const algs = useStore(AlgStore, s => s.algs);
   const selected = useStore(AlgStore, s => s.selectedCases);
   const inverses = useStore(AlgStore, s => s.trainInverses);
@@ -30,16 +30,12 @@ export function useStackPool(): PoolAlg[] {
 
 const OVER_PAUSE = 1.5;
 
-/**
- * Wires a StackRun to its 3D scene, the smart cube and the trainer's history:
- * cube comms become trainer attempts, wrong comms become retries, and inverses
- * are logged exactly as the trainer logs them.
- */
 export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   const runRef = useRef<StackRun<CubeMoveEvent> | null>(null);
   const sceneRef = useRef<StackScene | null>(null);
   const tagRef = useRef<HTMLDivElement | null>(null);
-  // When the current run started: its attempts are grouped as one session in the trainer's history.
+  const label = useKeyLabel();
+  const labelRef = useRef(label);
   const runStartRef = useRef(0);
   const pausedRef = useRef(false);
   const [paused, setPausedState] = useState(false);
@@ -64,10 +60,13 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   }, []);
 
   useEffect(() => {
+    labelRef.current = label;
+  }, [label]);
+
+  useEffect(() => {
     stackAudio.muted = muted;
   }, [muted]);
 
-  // Events drive the scene, sound, haptics and the trainer's history.
   useEffect(() => {
     const onEvent = (event: StackEvent) => {
       sceneRef.current?.handle(event);
@@ -126,7 +125,6 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     });
   }, [run, set]);
 
-  // The scene and the frame loop live as long as the canvas.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -157,14 +155,13 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
         lastCount = -1;
       }
       scene.render(pausedRef.current ? 0 : dt);
-      updatePairTag(tagRef.current, scene.tagAnchor());
+      updatePairTag(tagRef.current, scene.tagAnchor(), labelRef.current);
       publishHud(run);
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     setReady(true);
 
-    // Leaving the app mid-run pauses it.
     const onVisibility = () => {
       if (document.hidden && (run.phase === 'play' || run.phase === 'revive' || run.phase === 'countdown')) setPaused(true);
     };
@@ -193,7 +190,6 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     return () => subscription?.unsubscribe();
   }, [cube, run]);
 
-  // The start screen shows the tower building itself from the player's pairs.
   const showStart = useCallback(() => {
     resetHud();
     setPaused(false);

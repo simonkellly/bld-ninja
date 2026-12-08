@@ -1,6 +1,6 @@
-import { type BufferGeometry, Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { type BufferGeometry, type Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { cloudGeometry, seeded } from './props';
-import { type SoftLight, softMaterial } from './soft-material';
+import { cloudMaterial, type SoftLight } from './soft-material';
 
 type Cloud = { shape: number; index: number; layer: number; y: number; lat: number; depth: number; scale: number; yaw: number; drift: number; phase: number };
 
@@ -10,23 +10,19 @@ const SHAPES = 3;
 const PER_SHAPE = 4;
 const UP = new Vector3(0, 1, 0);
 
-/**
- * Clouds drifting close behind the tower in the isometric view, in three
- * layers that slide down at different rates as the camera climbs.
- */
 export class NearClouds {
   readonly group = new Group();
   private readonly clouds: Cloud[] = [];
   private readonly meshes: InstancedMesh[];
   private readonly geometries: BufferGeometry[];
-  private readonly material: ReturnType<typeof softMaterial>;
+  private readonly material: ReturnType<typeof cloudMaterial>;
   private readonly matrix = new Matrix4();
   private readonly quat = new Quaternion();
   private readonly pos = new Vector3();
   private readonly scl = new Vector3();
 
   constructor(light: SoftLight) {
-    this.material = softMaterial({ light, color: 0xffffff, roughness: 1, emissive: new Color('#c8d4ff'), emissiveIntensity: 0.22, rimStrength: 0.5, rimPower: 2.2, gradient: 0.2 });
+    this.material = cloudMaterial(light);
     const rand = seeded(11);
     this.geometries = Array.from({ length: SHAPES }, () => cloudGeometry(rand, 1, 4));
     this.meshes = this.geometries.map(g => {

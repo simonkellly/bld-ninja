@@ -12,10 +12,8 @@ import { formatAgo, formatSeconds } from './format';
 import { STATUS_STYLE } from './status-style';
 import type { SheetsPage } from './use-sheets-page';
 
-/** "UFR → UBL → UBR": the stickers a case cycles, starting from the buffer. */
 export const caseStickers = (sheet: SheetModel, c: Case) => `${SET_INFO[sheet.set].buffer} → ${c.first} → ${c.second}`;
 
-/** An alg the case can use; choosing one makes it the sheet's alg for the case. */
 function AlgOption({ alg, current, children, onChoose }: { alg: string; current: boolean; children: ReactNode; onChoose: () => void }) {
   return (
     <li>
@@ -39,7 +37,6 @@ function AlgOption({ alg, current, children, onChoose }: { alg: string; current:
 
 const DefaultTag = () => <span className="font-semibold text-foreground">Default</span>;
 
-/** A typed alg, checked to solve this case before it can be added. */
 function AddAlg({ sheet, c, page }: { sheet: SheetModel; c: Case; page: SheetsPage }) {
   const [alg, setAlg] = useState('');
   const identify = useIdentifier();
@@ -87,7 +84,6 @@ function AddAlg({ sheet, c, page }: { sheet: SheetModel; c: Case; page: SheetsPa
   );
 }
 
-/** One case: its alg, how it compares with the default sheet, every alg the solver has used for it, and training it. */
 export default function CaseDetail({ sheet, entry, page }: { sheet: SheetModel; entry: SheetEntry; page: SheetsPage }) {
   const { case: c, cell, status, defaultAlg } = entry;
   const label = caseLabel(page.letters, c);
@@ -95,7 +91,6 @@ export default function CaseDetail({ sheet, entry, page }: { sheet: SheetModel; 
   const currentMoves = cell && movesOf(cell.alg);
   const defaultMoves = defaultAlg === null ? null : movesOf(defaultAlg);
   const defaultUsed = variants.some(v => v.moves === defaultMoves);
-  // An alg the solver added but has not done yet still belongs in the list, ticked.
   const added = cell?.source === 'pinned' && currentMoves !== defaultMoves && !variants.some(v => v.moves === currentMoves) ? cell.alg : null;
   const choose = (alg: string) => {
     if (movesOf(alg) === currentMoves) return;

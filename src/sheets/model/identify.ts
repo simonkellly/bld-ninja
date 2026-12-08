@@ -7,10 +7,6 @@ export type IdentifiedCase = { set: AlgSet; case: Case };
 
 const ORBIT_OF = { corner: 'CORNERS', edge: 'EDGES' } as const satisfies Record<string, Orbit>;
 
-/**
- * The letter pair an alg solves: a 3-cycle through a set's buffer that leaves
- * everything else alone. Anything else (twists, parity, 2E2C) is no case.
- */
 export function identifyTransformation(t: KTransformation): IdentifiedCase | null {
   const pure = normalise(t);
   for (const set of ALG_SETS) {
@@ -29,7 +25,6 @@ export function identifyTransformation(t: KTransformation): IdentifiedCase | nul
   return null;
 }
 
-/** Identifies algs by their notation, caching each one since solves reuse the same algs constantly. */
 export function caseIdentifier(puzzle: KPuzzle) {
   const cache = new Map<string, IdentifiedCase | null>();
   return (alg: string): IdentifiedCase | null => {
@@ -38,7 +33,6 @@ export function caseIdentifier(puzzle: KPuzzle) {
       try {
         identified = identifyTransformation(puzzle.algToTransformation(alg));
       } catch {
-        // Unparseable notation solves no case.
       }
       cache.set(alg, identified);
     }

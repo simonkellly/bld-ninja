@@ -11,9 +11,7 @@ export const SET_INFO: Record<AlgSet, SetInfo> = {
   'UF Edges': { piece: 'edge', buffer: 'UF', name: 'Edges' },
 };
 
-/** The stickers a set's cases target: every sticker of its piece type off the buffer piece. */
 export const targetsOf = (set: AlgSet) => STICKERS[SET_INFO[set].piece].filter(s => !samePiece(s, SET_INFO[set].buffer));
 
-/** The set's targets ordered by their letters, the order a sheet in that scheme reads in. */
 export const targetsByLetter = (set: AlgSet, letters: Letters) =>
   [...targetsOf(set)].sort((a, b) => letters[a].localeCompare(letters[b]));

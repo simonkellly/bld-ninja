@@ -11,7 +11,7 @@ import { holdScreenAwake } from '@/lib/platform';
 import { ResultsStore } from '@/timer/logic/result-store';
 import { SessionStore } from '@/timer/logic/session-store';
 import { computeSessionStats, formatStat, formatTime, getListTime, PLUS_TWO_MS } from '@/timer/logic/stats';
-import { TimerStore } from '@/timer/logic/timer-store';
+import { scrambleHasParity, TimerStore } from '@/timer/logic/timer-store';
 import useCubeTimer, { HOLD_DOWN_TIME } from '@/timer/logic/use-cube-timer';
 import { CubePill, SessionPill } from '../components/pills';
 import SolveDetailSheet, { type SolveSelection } from '../components/solve-detail-sheet';
@@ -26,10 +26,7 @@ function ScrambleView() {
   const scramble = useStore(TimerStore, state => state.scramble);
   const scrambleIdx = useStore(TimerStore, state => state.scrambleIdx);
   const solveType = useStore(SessionStore, state => state.activeSession?.type);
-  const hasParity = useStore(
-    TimerStore,
-    state => state.originalScramble.split(' ').filter(s => s.length === 1 || s[1] !== '2').length % 2 === 1
-  );
+  const hasParity = useStore(TimerStore, state => scrambleHasParity(state.originalScramble));
   const moves = scramble.trim() ? scramble.split(' ') : [];
   const done = moves.length > 0 && scrambleIdx === moves.length;
 
@@ -103,7 +100,6 @@ function PeekTiles() {
   const [showCube, setShowCube] = useState(false);
   const [showTarget, setShowTarget] = useState(false);
 
-  // Each new scramble starts hidden again, like the desktop hover cards.
   useEffect(() => {
     setShowCube(false);
     setShowTarget(false);
@@ -176,10 +172,6 @@ function LastSolve({ analyzing, onOpen }: { analyzing: boolean; onOpen: (selecti
   );
 }
 
-/**
- * The solve the big time is showing: why it failed, if it did, and its memo.
- * Tapping opens the solve once it's saved.
- */
 function ResultChip({ reason, dnf, plusTwo, memo, onOpen }: { reason?: string; dnf: boolean; plusTwo: boolean; memo: number | null; onOpen?: () => void }) {
   const penalty = dnf ? 'DNF, ' : plusTwo ? 'Plus 2, ' : '';
   const label = [reason && `${penalty}${reason}`, memo !== null && `Memo ${formatTime(memo)}`].filter(Boolean).join(', ');
@@ -210,7 +202,6 @@ function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolv
   const last = useStore(ResultsStore, state => state.results.at(-1));
   const lastIndex = useStore(ResultsStore, state => state.results.length - 1);
 
-  // The time left on the pad after a solve; zero after a discard or on a fresh load.
   const shown = phase === 'INACTIVE' ? cubeTimer.stopwatch.getElapsedRunningTime() : 0;
   const saved = !analyzing && shown > 0 && last?.id !== undefined && Math.abs(last.solveTime - shown) < 50 ? last : null;
   const memo = shown > 0 ? memoTime : null;
@@ -239,7 +230,6 @@ function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolv
     const time = holding ? 0 : running;
     return (
       <span className={cn(timeFont, 'text-[clamp(64px,22vw,108px)]', holding ? (ready ? 'text-success' : 'text-warning') : dnf ? 'text-danger' : plusTwo && 'text-warning')}>
-        {/* A +2 shows the time that counts, as the solves list does. */}
         {!holding && plusTwo ? (
           <>{formatTime(time + PLUS_TWO_MS)}<span className="text-[0.5em]">+</span></>
         ) : formatTime(time)}
@@ -258,7 +248,6 @@ function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolv
       aria-label="Timer. Touch and hold to start, release to begin memo"
     >
       <TimerRenderer timer={cubeTimer.stopwatch} renderRate={phase === 'INACTIVE' ? 4 : 30} render={render} />
-      {/* Keep the chip's space while holding so the time doesn't jump. */}
       <div className={cn('flex h-9 items-center', phase !== 'INACTIVE' && 'invisible')}>
         {showResult ? (
           <ResultChip reason={reason} dnf={dnf} plusTwo={plusTwo} memo={memo} onOpen={openSaved} />
@@ -278,7 +267,6 @@ function SolvingOverlay({ cubeTimer }: { cubeTimer: CubeTimer }) {
     return (
       <span className="flex flex-col items-center gap-[18px]">
         <span className={cn(timeFont, 'text-[clamp(72px,24vw,116px)]')}>{formatTime(elapsed)}</span>
-        {/* The split appears on the first turn; its row is kept so the time doesn't move. */}
         <span className={cn('flex gap-2.5 font-mono text-[15px] font-semibold', memoTime === null && 'invisible')}>
           <span className="rounded-[10px] border border-default-200 bg-content1 px-2.5 py-1.5 text-default-500">
             Memo <span className="text-foreground">{formatTime(memoTime ?? 0)}</span>

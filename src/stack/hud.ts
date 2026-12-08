@@ -5,24 +5,21 @@ export type StackHud = {
   phase: StackPhase;
   height: number;
   streak: number;
-  /** Seconds left on the countdown, rounded up, or null. */
   countdown: number | null;
   next: string | null;
   tapMode: boolean;
-  /** The pair whose comm was done instead, shown briefly. */
   wrong: { did: string; inverse: boolean; key: number } | null;
-  reviving: boolean;
   result: StackResult | null;
 };
 
-const INITIAL: StackHud = { phase: 'idle', height: 0, streak: 0, countdown: null, next: null, tapMode: false, wrong: null, reviving: false, result: null };
+const INITIAL: StackHud = { phase: 'idle', height: 0, streak: 0, countdown: null, next: null, tapMode: false, wrong: null, result: null };
 
 export const StackHudStore = new Store<StackHud>(INITIAL);
 
-/** Phases where the upcoming pair is shown; a miss and its revive keep it, since the climb resumes with it. */
+const KEYS = Object.keys(INITIAL) as (keyof StackHud)[];
+
 const SHOWS_NEXT = new Set<StackPhase>(['countdown', 'play', 'falling', 'revive']);
 
-let signature = '';
 let wrong: StackHud['wrong'] = null;
 let wrongUntil = 0;
 let result: StackResult | null = null;
@@ -36,7 +33,6 @@ export function setResult(next: StackResult | null) {
   result = next;
 }
 
-/** Copies what the overlays need from the run, only notifying React when it changes. */
 export function publishHud(run: StackRun) {
   const hud: StackHud = {
     phase: run.phase,
@@ -46,17 +42,14 @@ export function publishHud(run: StackRun) {
     next: SHOWS_NEXT.has(run.phase) ? (run.next?.caseKey ?? null) : null,
     tapMode: run.tapMode,
     wrong: wrong && run.t < wrongUntil ? wrong : null,
-    reviving: run.phase === 'revive',
     result,
   };
-  const next = JSON.stringify(hud);
-  if (next === signature) return;
-  signature = next;
+  const current = StackHudStore.state;
+  if (KEYS.every(key => hud[key] === current[key])) return;
   StackHudStore.setState(() => hud);
 }
 
 export function resetHud() {
   wrong = null;
   result = null;
-  signature = '';
 }

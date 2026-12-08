@@ -3,7 +3,6 @@ import { useStore } from '@tanstack/react-store';
 import { setIncludeDefaults, SheetSettingsStore } from '../sheet-settings';
 import LetterSchemeEditor from './letter-scheme-editor';
 
-/** The letter scheme, and whether cases the solver has not done show the default sheet's alg. */
 export default function SheetSettingsPanel() {
   const showDefaults = useStore(SheetSettingsStore, state => state.includeDefaults);
   return (

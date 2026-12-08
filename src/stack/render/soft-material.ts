@@ -1,17 +1,5 @@
 import { type Camera, Color, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type MeshPhysicalMaterialParameters } from 'three';
 
-/**
- * Materials with the soft, toy-like shading of a show arena: a bright fresnel
- * rim around every silhouette, a gentle top-to-bottom gradient, and painted
- * patterns (hill bands, zigzags, stripes) drawn in the shader with
- * anti-aliased edges instead of baked into vertex colours.
- *
- * With a SoftLight, sides turned from the sun take a sky-coloured bounce
- * instead of going grey, and colour deepens where light turns to shade, the
- * way light scatters a little way into soft plastic.
- */
-
-/** The key light's direction and the sky's bounce colour, shared by every soft material in a scene. */
 export class SoftLight {
   readonly uniforms = {
     uSunView: { value: new Vector3(0, 1, 0) },
@@ -31,7 +19,6 @@ export class SoftLight {
     this.direction.copy(direction).normalize();
   }
 
-  /** Call once per frame after the camera has moved. */
   update(camera: Camera, fill: Color) {
     camera.updateMatrixWorld();
     this.uniforms.uSunView.value.copy(this.direction).transformDirection(camera.matrixWorldInverse);
@@ -43,22 +30,17 @@ const NO_LIGHT = new SoftLight(new Vector3(0, 1, 0), 0, 0);
 
 export type Pattern =
   | { kind: 'none' }
-  /** Pastel bands climbing a hill of height `height`, under a drippy cap of icing starting at `cap` (0–1). */
   | { kind: 'bands'; colors: [string, string, string, string]; height: number; cap: number; drips: number; phase: number; snow?: string }
-  /** A zigzag band around the object between heights y0 and y1: `top` above the line, `bottom` below. */
   | { kind: 'zigzag'; top: string; bottom: string; y0: number; y1: number; teeth: number }
-  /** Vertical stripes around the object, alternating through `colors`. */
   | { kind: 'stripes'; colors: [string, string, string]; count: number };
 
 export type SoftOptions = MeshPhysicalMaterialParameters & {
   rim?: string;
   rimStrength?: number;
   rimPower?: number;
-  /** How much darker the bottom of the object is than its top, over `gradientHeight`. */
   gradient?: number;
   gradientHeight?: number;
   pattern?: Pattern;
-  /** Ambient occlusion darkening the bottom of the object (over `gradientHeight`), where it meets what it stands on. */
   contact?: number;
   light?: SoftLight;
 };
@@ -79,7 +61,6 @@ export function softMaterial(options: SoftOptions = {}, physical = false) {
     uContact: { value: contact },
     uPattern: { value: PATTERN_IDS[p.kind] },
     uColors: { value: colors.map(c => new Color(c)) },
-    // bands: height, cap, drips, phase · zigzag: y0, y1, teeth · stripes: count
     uParams: { value: p.kind === 'bands' ? [p.height, p.cap, p.drips, p.phase] : p.kind === 'zigzag' ? [p.y0, p.y1, p.teeth, 0] : p.kind === 'stripes' ? [p.count, 0, 0, 0] : [0, 0, 0, 0] },
   };
   material.userData.soft = uniforms;
@@ -102,7 +83,6 @@ export function softMaterial(options: SoftOptions = {}, physical = false) {
         uniform vec3 uColors[5];
         uniform float uParams[4];
 
-        // Mixes a to b across an edge at 0, with a one-pixel soft transition.
         float aaStep(float d) {
           float w = fwidth(d) * 0.9 + 1e-5;
           return smoothstep(-w, w, d);
@@ -119,7 +99,6 @@ export function softMaterial(options: SoftOptions = {}, physical = false) {
             c = mix(c, uColors[1], aaStep(f - 1.0));
             c = mix(c, uColors[2], aaStep(f - 2.0));
             c = mix(c, uColors[3], aaStep(f - 3.0));
-            // A soft shadow just under the icing gives it thickness.
             c *= 1.0 - 0.18 * smoothstep(0.06, 0.0, edge - t) * (1.0 - aaStep(t - edge));
             return mix(c, uColors[4], aaStep(t - edge));
           }
@@ -159,12 +138,14 @@ export function softMaterial(options: SoftOptions = {}, physical = false) {
         #include <opaque_fragment>`,
       );
   };
-  // One program per pattern kind; colours and parameters are uniforms.
+  // Patterns and colours are uniforms, so every soft material shares one program.
   material.customProgramCacheKey = () => `soft-${physical ? 'p' : 's'}-${params.vertexColors ? 'vc' : ''}`;
   return material;
 }
 
-/** Updates a soft material's rim colour, e.g. to follow the sky. */
+export const cloudMaterial = (light: SoftLight) =>
+  softMaterial({ light, color: 0xffffff, roughness: 1, emissive: new Color('#c8d4ff'), emissiveIntensity: 0.22, rimStrength: 0.5, rimPower: 2.2, gradient: 0.2 });
+
 export function setRim(material: MeshStandardMaterial, color: Color, strength?: number) {
   const u = material.userData.soft as { uRim: { value: Color }; uRimStrength: { value: number } } | undefined;
   if (!u) return;

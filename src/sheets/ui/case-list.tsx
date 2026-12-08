@@ -55,7 +55,6 @@ function CaseRow({ entry, sheet, page }: { entry: SheetEntry; sheet: SheetModel;
   );
 }
 
-/** The listed cases, under a heading that trains them. A status list is split by first letter. */
 export default function CaseList({ sheet, page }: { sheet: SheetModel; page: SheetsPage }) {
   const { listed, listName, filter, letters } = page;
 

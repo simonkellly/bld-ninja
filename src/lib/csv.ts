@@ -1,4 +1,4 @@
-/** RFC 4180 CSV, written the way Google Sheets exports it: every field quoted, rows joined by newlines. */
+// RFC 4180, written the way Google Sheets exports it: every field quoted, rows joined by newlines.
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -43,5 +43,4 @@ const quote = (field: string) => `"${field.replaceAll('"', '""')}"`;
 
 export const formatCsv = (rows: readonly (readonly string[])[]) => rows.map(row => row.map(quote).join(',')).join('\n');
 
-/** Tab-separated rows, which spreadsheets split into cells when pasted. */
 export const formatTsv = (rows: readonly (readonly string[])[]) => rows.map(row => row.join('\t')).join('\n');

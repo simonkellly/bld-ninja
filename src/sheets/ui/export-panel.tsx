@@ -20,7 +20,6 @@ function Option({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Writes the sheet out in the same grid as the original Google Sheet, lettered with the solver's scheme. */
 export default function ExportPanel({ page, resolved }: { page: SheetsPage; resolved: ResolvedSheet }) {
   const { set, letters } = page;
   const scheme = useStore(LetterSchemeStore, state => state.scheme);

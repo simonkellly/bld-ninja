@@ -14,7 +14,6 @@ export type SessionStats = {
   allTimeAverage: number | null;
 };
 
-/** m:ss.hh, or s.hh under a minute. */
 export function formatTime(ms: number) {
   const minutes = Math.floor(ms / 60000);
   const seconds = Math.floor((ms % 60000) / 1000);
@@ -33,12 +32,10 @@ export function formatStat(value: StatValue, empty = ' ') {
   return value === 'DNF' ? value : formatSolveTime(value);
 }
 
-/** Time for lists: DNF hides the raw time. */
 export function getListTime(solve: Solve) {
   return solve.solveState === 'DNF' ? 'DNF' : formatSolveTime(solve.solveTime, solve.solveState === 'PLUS_TWO');
 }
 
-/** Time for a solve's detail view: DNF keeps the raw time in brackets. */
 export function getDisplayTime(solve: Solve) {
   return solve.solveState === 'DNF' ? `DNF(${formatSolveTime(solve.solveTime)})` : getListTime(solve);
 }
@@ -88,7 +85,6 @@ export function computeSessionStats(results: Solve[]): SessionStats {
   };
 }
 
-/** Mean of the three solves ending at `index`, counting +2 penalties. */
 export function calculateMo3(solves: Solve[], index: number) {
   if (index < 2) return '-';
   const window = solves.slice(index - 2, index + 1);

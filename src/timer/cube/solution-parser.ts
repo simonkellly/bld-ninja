@@ -570,7 +570,6 @@ function tryCombineAlgs(
     return null;
   }
 
-  // A twist or flip reads best as the two commutators side by side.
   if (isTwist || isFlip) {
     const comm1 = makeAlgToComm(alg1, puzzle);
     const comm2 = makeAlgToComm(alg2, puzzle);
@@ -609,7 +608,6 @@ function tryCombineAlgs(
     return null;
   }
 
-  // A commutator is worth up to 20% more characters than the two algs written out.
   const originalLength = alg1[0].length + alg2[0].length + 1;
   return commString.length <= originalLength * 1.2 ? [commString, algType, alg1[2]] : null;
 }
@@ -632,7 +630,6 @@ export async function optimizeConsecutiveAlgs(
   return optimized;
 }
 
-/** Notates the moves of a single alg the way solve reconstructions do, or null if they are not exactly one alg. */
 export async function notateExecution(moves: readonly string[]): Promise<string | null> {
   if (moves.length === 0) return null;
   const puzzle = await cube3x3x3.kpuzzle();

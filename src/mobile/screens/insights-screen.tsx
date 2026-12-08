@@ -2,7 +2,7 @@ import { Button, cn } from '@heroui/react';
 import { RefreshCw } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState, type ReactNode } from 'react';
-import { algDb } from '@/algs/logic/alg-db';
+import { algDb, type AlgAttempt, type InversePerformed } from '@/algs/logic/alg-db';
 import type { AlgSet } from '@/sheets/model/sets';
 import { useAlgLookup } from '@/algs/logic/use-alg-lookup';
 import { useLetters } from '@/lib/cube/letter-scheme-store';
@@ -10,7 +10,7 @@ import { keyLabel } from '@/sheets/model/cases';
 import { analyseAlgSet, dnfAlgIssues, dnfReasonCounts, overviewStats, type SetAnalysis } from '@/analysis/compute';
 import DrawScramble from '@/components/shared/draw-scramble';
 import { useReanalyseAll } from '@/timer/logic/solve-actions';
-import { timerDb } from '@/timer/logic/timer-db';
+import { timerDb, type Solve } from '@/timer/logic/timer-db';
 import MemoExecPanel from '@/analysis/memo-exec-panel';
 import Segmented from '../components/segmented';
 
@@ -111,45 +111,84 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-[14px] bg-content1 px-3 py-8 text-center text-sm text-default-500">{children}</p>;
 }
 
+function DnfSection({ solves }: { solves: Solve[] | undefined }) {
+  const issues = useMemo(() => dnfAlgIssues(solves), [solves]);
+  const reasons = useMemo(() => dnfReasonCounts(solves), [solves]);
+  return (
+    <>
+      {reasons.length > 0 && (
+        <section className="px-4 pt-3" aria-label="DNF reasons">
+          <h2 className="pb-2 text-[13px] font-semibold text-default-500">Why solves were DNFs</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {reasons.map(({ reason, count }) => (
+              <span key={reason} className="flex items-center gap-1.5 rounded-full bg-content1 px-2.5 py-1 text-[13px] font-semibold">
+                {reason}
+                <span className="font-mono text-danger">{count}</span>
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+      <ReanalyseButton />
+      <p className="px-4 pt-3 text-xs text-default-500">Algorithms that caused One Move, Inverse or Bad Execution DNFs. Tap one to see its case.</p>
+      <div className="flex flex-col gap-2 px-4 pt-2">
+        {issues.length === 0 ? <Empty>No DNF algorithm issues found</Empty> : issues.map(group => (
+          <ExpandableRow
+            key={group.alg}
+            title={group.alg}
+            alg={group.alg}
+            subtitle={group.issues.map((issue, i) => (
+              <span key={i} className="rounded-full bg-danger/15 px-2 py-0.5 font-semibold text-danger">{issue}</span>
+            ))}
+            trailing={<><span className="text-xl font-bold text-danger">{group.issueCount}</span><span className="text-[11px] text-default-500">issues</span></>}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function SetSection({ set, algAttempts, inversePerformed }: { set: AlgSet; algAttempts: AlgAttempt[] | undefined; inversePerformed: InversePerformed[] | undefined }) {
+  const [metric, setMetric] = useState<Metric>('slowest');
+  const analysis = useMemo(() => (algAttempts ? analyseAlgSet(set, algAttempts, inversePerformed) : null), [set, algAttempts, inversePerformed]);
+  const lookup = useAlgLookup(set);
+  const letters = useLetters();
+  const rows = analysis ? METRICS[metric].rows(analysis) : [];
+
+  return (
+    <>
+      <div className="flex gap-2 px-4 pt-2.5" role="group" aria-label="Metric">
+        {METRIC_ORDER.map(value => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={metric === value}
+            onClick={() => setMetric(value)}
+            className={cn(
+              'h-8 rounded-full px-3 text-[13px] font-semibold',
+              metric === value ? 'bg-foreground text-background' : 'border border-default-200 bg-content1'
+            )}
+          >
+            {METRICS[value].label}
+          </button>
+        ))}
+      </div>
+      <p className="px-4 pt-3 text-xs text-default-500">Tap a case to see it on the cube.</p>
+      <div className="flex flex-col gap-2 px-4 pt-2">
+        {!analysis ? <Empty>No alg trainer data available</Empty> : rows.length === 0 ? <Empty>{METRICS[metric].empty}</Empty> : rows.map(row => (
+          <ExpandableRow key={row.case} title={keyLabel(set, letters, row.case)} alg={lookup?.get(row.case)} subtitle={row.subtitle} trailing={row.trailing} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function InsightsScreen() {
   const solves = useLiveQuery(() => timerDb.solves.toArray());
   const algAttempts = useLiveQuery(() => algDb.algAttempts.toArray());
   const inversePerformed = useLiveQuery(() => algDb.inversePerformed.toArray());
   const [section, setSection] = useState<Section>('dnf');
-  const [metric, setMetric] = useState<Metric>('slowest');
-
-  const overview = overviewStats(solves, algAttempts, inversePerformed);
-  const dnfIssues = useMemo(() => dnfAlgIssues(solves), [solves]);
-  const reasons = useMemo(() => dnfReasonCounts(solves), [solves]);
-  const set = section === 'dnf' || section === 'speed' ? null : SET_FOR_SECTION[section];
-  const setAnalysis = useMemo(
-    () => (set && algAttempts ? analyseAlgSet(set, algAttempts, inversePerformed) : null),
-    [set, algAttempts, inversePerformed]
-  );
-  const lookup = useAlgLookup(set);
-  const letters = useLetters();
-
-  let list: ReactNode;
-  if (section === 'dnf') {
-    list = dnfIssues.length === 0 ? <Empty>No DNF algorithm issues found</Empty> : dnfIssues.map(group => (
-      <ExpandableRow
-        key={group.alg}
-        title={group.alg}
-        alg={group.alg}
-        subtitle={group.issues.map((issue, i) => (
-          <span key={i} className="rounded-full bg-danger/15 px-2 py-0.5 font-semibold text-danger">{issue}</span>
-        ))}
-        trailing={<><span className="text-xl font-bold text-danger">{group.issueCount}</span><span className="text-[11px] text-default-500">issues</span></>}
-      />
-    ));
-  } else if (!setAnalysis) {
-    list = <Empty>No alg trainer data available</Empty>;
-  } else {
-    const rows = METRICS[metric].rows(setAnalysis);
-    list = rows.length === 0 ? <Empty>{METRICS[metric].empty}</Empty> : rows.map(row => (
-      <ExpandableRow key={row.case} title={set ? keyLabel(set, letters, row.case) : row.case} alg={lookup?.get(row.case)} subtitle={row.subtitle} trailing={row.trailing} />
-    ));
-  }
+  const overview = useMemo(() => overviewStats(solves, algAttempts, inversePerformed), [solves, algAttempts, inversePerformed]);
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain pb-4">
@@ -171,46 +210,11 @@ export default function InsightsScreen() {
         onChange={setSection}
         options={[{ value: 'dnf', label: 'DNFs' }, { value: 'speed', label: 'Speed' }, { value: 'edges', label: 'Edges' }, { value: 'corners', label: 'Corners' }]}
       />
-      {set && (
-        <div className="flex gap-2 px-4 pt-2.5" role="group" aria-label="Metric">
-          {METRIC_ORDER.map(value => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={metric === value}
-              onClick={() => setMetric(value)}
-              className={cn(
-                'h-8 rounded-full px-3 text-[13px] font-semibold',
-                metric === value ? 'bg-foreground text-background' : 'border border-default-200 bg-content1'
-              )}
-            >
-              {METRICS[value].label}
-            </button>
-          ))}
-        </div>
+      {section === 'dnf' && <DnfSection solves={solves} />}
+      {section === 'speed' && <div className="px-4 pt-3"><MemoExecPanel solves={solves} /></div>}
+      {(section === 'edges' || section === 'corners') && (
+        <SetSection set={SET_FOR_SECTION[section]} algAttempts={algAttempts} inversePerformed={inversePerformed} />
       )}
-      {section === 'dnf' && reasons.length > 0 && (
-        <section className="px-4 pt-3" aria-label="DNF reasons">
-          <h2 className="pb-2 text-[13px] font-semibold text-default-500">Why solves were DNFs</h2>
-          <div className="flex flex-wrap gap-1.5">
-            {reasons.map(({ reason, count }) => (
-              <span key={reason} className="flex items-center gap-1.5 rounded-full bg-content1 px-2.5 py-1 text-[13px] font-semibold">
-                {reason}
-                <span className="font-mono text-danger">{count}</span>
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-      {section === 'dnf' && <ReanalyseButton />}
-      {section === 'speed' ? (
-        <div className="px-4 pt-3"><MemoExecPanel solves={solves} /></div>
-      ) : <>
-      <p className="px-4 pt-3 text-xs text-default-500">
-        {section === 'dnf' ? 'Algorithms that caused One Move, Inverse or Bad Execution DNFs. Tap one to see its case.' : 'Tap a case to see it on the cube.'}
-      </p>
-      <div className="flex flex-col gap-2 px-4 pt-2">{list}</div>
-      </>}
     </div>
   );
 }

@@ -8,24 +8,19 @@ import type { SheetAlgs } from './sheet-csv';
 import type { AlgSet } from './sets';
 import { caseUsage, movesOf, mostUsedAlgs, solveExecutions, trainerExecutions, type CaseUsage } from './usage';
 
-/** An alg the solver chose for a case, overriding the one picked from their solves. */
 export type SheetPick = { set: AlgSet; caseId: CaseId; alg: string; updatedAt: number };
 
-/** Where a case's alg comes from: chosen by the solver, their most used, or the default sheet. */
 export type CellSource = 'pinned' | 'used' | 'default';
 
 export type Cell = {
   alg: string;
   source: CellSource;
-  /** Set when the alg is the inverse of the alg for this case, the opposite letter pair. */
   inverted: boolean;
 };
 
-/** The solver's sheet in layers, one per source, before any case is resolved. */
 export type SheetModel = Record<CellSource, SheetAlgs> & {
   set: AlgSet;
   usage: CaseUsage;
-  /** How many clean executions the solver's algs were read from. */
   executions: { solves: number; trainer: number };
 };
 
@@ -33,10 +28,7 @@ const invert = (alg: string) => new Alg(alg).invert().toString();
 
 type Lookup<S extends CellSource> = readonly (readonly [S, boolean])[];
 
-/**
- * Lookup order for a case: the solver's own algs before the default sheet, and
- * for each, the case itself before inverting the alg for its opposite pair.
- */
+// The solver's algs before the default sheet; for each, the case before its inverted opposite pair.
 const LOOKUPS = [
   ['pinned', false],
   ['used', false],
@@ -78,20 +70,13 @@ export function buildSheet(set: AlgSet, { solves, attempts, picks }: SheetData, 
   };
 }
 
-/**
- * How a case stands against the default sheet: the solver does the default's
- * alg, does something else, or has not done it yet (whether or not the default
- * sheet has an alg for it).
- */
 export type CaseStatus = 'same' | 'changed' | 'unseen';
 
 export const CASE_STATUSES = ['same', 'changed', 'unseen'] as const satisfies readonly CaseStatus[];
 
 export type SheetEntry = {
   case: Case;
-  /** The alg the sheet gives the case, the default sheet's when the solver has none. */
   cell: Cell | null;
-  /** The default sheet's alg for the case, to compare against. */
   defaultAlg: string | null;
   status: CaseStatus;
 };
@@ -107,12 +92,10 @@ export function resolveEntry(sheet: SheetModel, c: Case): SheetEntry {
   return { case: c, cell, defaultAlg, status: statusOf(cell, defaultAlg) };
 }
 
-/** Every case of the sheet, resolved once for display, training or export. */
 export type ResolvedSheet = ReadonlyMap<CaseId, SheetEntry>;
 
 export const resolveSheet = (sheet: SheetModel): ResolvedSheet => new Map(casesOf(sheet.set).map(c => [caseId(c), resolveEntry(sheet, c)]));
 
-/** The alg to show for a case: none for one the solver has not done when default algs are hidden. */
 export const shownCell = (entry: SheetEntry, showDefaults: boolean) => (showDefaults || entry.status !== 'unseen' ? entry.cell : null);
 
 export function statusCounts(resolved: ResolvedSheet): Record<CaseStatus, number> {

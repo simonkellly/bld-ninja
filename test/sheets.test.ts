@@ -76,7 +76,6 @@ describe('letter schemes', () => {
 
 describe('building a sheet from solves', () => {
   const AB = "[R' D' R U: [U, R' D R]]";
-  // The same case with a different (if silly) execution: six sexy moves first.
   const AB_OTHER = "(R U R' U')6 [R' D' R U: [U, R' D R]]";
   const solve = (algs: string[], timestamp = 1): Solve => ({
     sessionId: 1, timestamp, mode: 'Corners', scramble: '', solveTime: 0, finishTimestamp: 0, moves: [], solveState: 'SOLVED',
@@ -101,7 +100,6 @@ describe('building a sheet from solves', () => {
 
   test('cases are the same as the default, changed, or not done, and hidden defaults leave blanks', () => {
     const resolved = resolveSheet(build([solve([AB]), solve([AB_OTHER, AB_OTHER], 2)]));
-    // AB is done the default way once and another way twice; its opposite, BA, follows by inversion.
     expect(resolved.get('UBL-UBR')?.status).toBe('changed');
     expect(resolved.get('UBR-UBL')?.status).toBe('changed');
     expect(statusCounts(resolved)).toEqual({ same: 0, changed: 2, unseen: casesOf('UFR Corners').length - 2 });
@@ -111,7 +109,6 @@ describe('building a sheet from solves', () => {
   });
 
   test('the default alg done in a different notation is still the same', () => {
-    // The edge sheet is written in slices; a smart cube records the same execution as face turns.
     const edge = defaultSheet('UF Edges').get('UB-UR')!;
     const sheet = buildSheet('UF Edges', { solves: [{ ...solve([faceTurns(edge)]), analysis: { algs: [{ alg: faceTurns(edge), issue: 'NONE', type: 'Edge', startIdx: 0, duration: 900 }] } }], attempts: [], picks: [] }, identify);
     expect(resolveEntry(sheet, { first: 'UB', second: 'UR' }).status).toBe('same');
@@ -149,7 +146,6 @@ describe('face turns', () => {
       const notated = await notateExecution(faceTurns(alg).split(' '));
       if (notated && faceTurns(notated) === faceTurns(alg)) same++;
     }
-    // One corner alg is notated as an equivalent commutator with different moves.
     expect(same).toBeGreaterThanOrEqual(algs.length - 1);
   });
 });

@@ -1,9 +1,3 @@
-/**
- * Synthesised sound for Stack: mallet tones that climb a pentatonic scale with
- * the perfect streak, soft wooden knocks, an airy slice, all through a small
- * generated reverb so they sit in a space rather than beep.
- */
-
 const PENTATONIC = [0, 2, 4, 7, 9];
 
 class StackAudio {
@@ -12,7 +6,7 @@ class StackAudio {
   private wet: GainNode | null = null;
   muted = false;
 
-  /** Must run from a user gesture before sound can play on iOS. */
+  // iOS only plays sound once this has run from a user gesture.
   unlock() {
     try {
       if (!this.ctx) this.build();
@@ -45,7 +39,6 @@ class StackAudio {
     return { ctx: this.ctx, dry: this.master, wet: this.wet };
   }
 
-  /** A mallet: a sine with a quick-decaying overtone and a little noise on the strike. */
   private mallet(freq: number, gain: number, decay: number, delay = 0, bright = 1) {
     const o = this.out();
     if (!o) return;
@@ -171,7 +164,6 @@ class StackAudio {
   }
 }
 
-/** A decaying stereo noise burst, used as the reverb's impulse response. */
 function impulse(ctx: AudioContext, seconds: number, decay: number) {
   const length = Math.floor(ctx.sampleRate * seconds);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);

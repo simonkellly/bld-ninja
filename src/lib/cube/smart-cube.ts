@@ -131,10 +131,6 @@ export type CubeConnectOptions = Pick<
   'device' | 'requestMacAddress' | 'onProgress' | 'signal'
 >;
 
-/**
- * Without a `device` the browser's Web Bluetooth chooser is used; the iOS app
- * passes a native device from its own picker.
- */
 export async function connect(options: CubeConnectOptions = {}) {
   if (connecting || CubeStore.state.cube) return;
 

@@ -8,19 +8,16 @@ import type { PoolAlg } from './types';
 
 export type StackPhase = 'idle' | 'demo' | 'countdown' | 'play' | 'falling' | 'revive' | 'over';
 
-/** A block that has landed on the tower. */
 export type PlacedBlock = {
   id: number;
   floor: number;
   fp: Footprint;
-  /** Where it was hovering when it dropped, for the drop animation. */
   from: Footprint;
   caseKey: string;
   landAt: number;
   perfect: boolean;
 };
 
-/** The block waiting for its comm: hovering in line with the tower, then sliding off. */
 export type ActiveBlock = {
   id: number;
   floor: number;
@@ -48,14 +45,11 @@ export type StackResult = {
   inverses: number;
   bestStreak: number;
   pbs: number;
-  /** Cube mode only: average time before the first move, and of the comm itself. */
   avgRecallMs: number | null;
   avgExecMs: number | null;
-  /** From the block appearing to it dropping, cube or tap. */
   avgTotalMs: number | null;
   slowest: PairTime[];
   missed: { caseKey: string; alg: string }[];
-  /** Fastest recall + execution per pair after this run (cube mode). */
   bests: Record<string, number>;
 };
 
@@ -73,25 +67,18 @@ export type StackEvent =
   | { type: 'over'; result: StackResult };
 
 export type StackHooks<E> = {
-  /** A comm was completed on the cube: a trainer attempt. */
   onAttempt?: (attempt: { caseKey: string; moves: E[]; execMs: number; retries: number; firstCase: boolean }) => void;
-  /** The inverse of the pair was done instead. */
   onInverse?: (caseKey: string) => void;
   onEvent?: (event: StackEvent) => void;
-  /** Execution time of a matched comm, in milliseconds. */
   measure?: (moves: E[]) => number;
 };
 
 export type RunConfig = {
   pool: PoolAlg[];
-  /** Each pair's recent median execution, from the trainer. */
   history?: Map<string, number>;
-  /** Recent execution times overall, to pace the fuse. */
   execTimes?: number[];
   tapMode: boolean;
-  /** Best height so far, to celebrate passing it. */
   record?: number;
-  /** Fastest recall + execution per pair, for personal-best moments. */
   bests?: Map<string, number>;
   rand?: () => number;
 };
@@ -101,16 +88,12 @@ const COUNTDOWN = 2.4;
 const FALL_DELAY = 1.3;
 const DEMO_PAIRS = ['UF', 'PJ', 'LB', 'DK', 'MX', 'GT', 'RW', 'CQ'];
 
-const defaultMeasure = (moves: MoveLike[]) => {
-  const stamp = (m: MoveLike) => (m as { cubeTimestamp?: number; localTimestamp?: number }).cubeTimestamp ?? (m as { localTimestamp?: number }).localTimestamp ?? 0;
-  return moves.length > 1 ? Math.max(0, stamp(moves[moves.length - 1]) - stamp(moves[0])) : 0;
-};
+type TimedMove = MoveLike & { cubeTimestamp?: number; localTimestamp?: number };
 
-/**
- * One game of Stack: the tower, the block waiting for its comm, and the rules
- * that turn comms into drops. It knows nothing about rendering; the renderer
- * reads its state each frame and reacts to its events.
- */
+const stamp = (move: TimedMove) => move.cubeTimestamp ?? move.localTimestamp ?? 0;
+
+const defaultMeasure = (moves: TimedMove[]) => (moves.length > 1 ? Math.max(0, stamp(moves[moves.length - 1]) - stamp(moves[0])) : 0);
+
 export class StackRun<E extends MoveLike = MoveLike> {
   phase: StackPhase = 'idle';
   t = 0;
@@ -142,7 +125,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
   private stats = new Map<string, { alg: string; total: number; count: number }>();
   private split = { recall: 0, exec: 0, count: 0, total: 0, all: 0 };
   private missed: { caseKey: string; alg: string }[] = [];
-  /** Only one second chance per run. */
   private revivedOnce = false;
 
   constructor(hooks: StackHooks<E> = {}) {
@@ -159,8 +141,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     if (target) this.judge.setTarget(target, this.config.pool);
   }
 
-  // ---------------------------------------------------------------- reading state
-
   get height() {
     return this.tower.length;
   }
@@ -173,18 +153,15 @@ export class StackRun<E extends MoveLike = MoveLike> {
     return this.tower.length * BLOCK_H;
   }
 
-  /** How far the active block has slid off the tower right now. */
   offset(block: ActiveBlock = this.active!) {
     return offsetAt(this.t, block.driftStart, block.slideTime, block.jolt);
   }
 
-  /** Where the active block is hovering right now. */
   activeFootprint(): Footprint | null {
     const a = this.active;
     return a ? shifted(this.top(), a.axis, a.dir, this.offset(a)) : null;
   }
 
-  /** 1 when a block appears, falling to 0 as its fuse burns out. */
   fuseLeft(block: ActiveBlock = this.active!) {
     if (!block) return 0;
     return Math.max(0, Math.min(1, (block.driftStart - this.t) / block.fuse));
@@ -200,8 +177,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     return null;
   }
 
-  // ---------------------------------------------------------------- starting
-
   start(config: RunConfig) {
     this.reset(config);
     this.record = config.record ?? 0;
@@ -212,7 +187,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.setPhase('countdown');
   }
 
-  /** The self-playing tower behind the start screen. */
   startDemo(pool: PoolAlg[] = []) {
     this.reset({ pool, tapMode: true });
     for (let i = 0; i < 5; i++) this.placeDemo(0);
@@ -245,15 +219,11 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.emit({ type: 'reset' });
   }
 
-  // ---------------------------------------------------------------- input
-
-  /** Tap mode: the player has done the comm on a regular cube and taps to drop the block. */
   confirm() {
     if (!this.tapMode || !this.currentTarget()) return;
     this.handle({ kind: 'correct', moves: [] }, false);
   }
 
-  /** A move from the smart cube. */
   push(event: E) {
     if (!this.judge || (this.phase !== 'play' && this.phase !== 'revive')) return;
     this.handle(this.judge.push(event, this.t * 1000), true);
@@ -279,8 +249,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
       else this.wrong(judgement.caseKey, judgement.inverse);
     }
   }
-
-  // ---------------------------------------------------------------- the climb
 
   private setPhase(phase: StackPhase) {
     this.phase = phase;
@@ -331,7 +299,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
       return;
     }
 
-    // Every cube comm is a trainer attempt; wrong comms on this block count as retries.
+    // Every cube comm is a trainer attempt; wrong comms on the block count as its retries.
     if (execMs !== null) {
       this.hooks.onAttempt?.({ caseKey: a.pair.caseKey, moves, execMs, retries: a.wrongs, firstCase: this.placed === 0 });
       if (a.wrongs === 0) {
@@ -412,7 +380,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     if (!this.missed.some(m => m.caseKey === pair.caseKey)) this.missed.push({ caseKey: pair.caseKey, alg: pair.alg });
   }
 
-  /** The block slid clean off the tower before its comm was done. */
   private miss() {
     const a = this.active;
     if (!a) return;
@@ -425,7 +392,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.setPhase('falling');
     this.emit({ type: 'miss', fp, floor: this.tower.length, axis: a.axis, dir: a.dir });
     const pair = a.pair;
-    // A miss is a failed try at the case, like a reset in the trainer.
     const retries = a.wrongs + 1;
     this.after(FALL_DELAY, () => {
       if (this.tower.length >= REVIVE_MIN_HEIGHT && !this.revivedOnce) this.offerRevive(pair, retries);
@@ -441,7 +407,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.emit({ type: 'reviveOffer', pair, seconds: total });
   }
 
-  /** Second chance taken: the failed pair lands perfectly and the climb goes on. */
   private reviveSuccess(moves: E[], execMs: number | null) {
     const r = this.revive;
     if (!r) return;
@@ -488,8 +453,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     });
   }
 
-  // ---------------------------------------------------------------- the demo tower
-
   private placeDemo(offset: number) {
     const top = this.top();
     const axis: Axis = this.tower.length % 2 === 0 ? 'z' : 'x';
@@ -522,8 +485,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     this.after(DROP_TIME, () => this.emit({ type: 'land', block, cut, tier, streak: tier === 'PERFECT' ? 1 : 0, grew: false, pb: false }));
     this.spawnDemo();
   }
-
-  // ---------------------------------------------------------------- time
 
   update(dt: number) {
     dt = Math.min(Math.max(dt, 0), 0.05);

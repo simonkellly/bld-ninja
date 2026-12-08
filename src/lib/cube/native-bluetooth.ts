@@ -1,17 +1,5 @@
-/**
- * A small Web Bluetooth compatible layer on top of CoreBluetooth (via
- * @capacitor-community/bluetooth-le). iOS has no Web Bluetooth, but btcube-web
- * accepts a `device` in its connect options, so we hand it a BluetoothDevice
- * look-alike that implements the subset of the API the library uses:
- *
- * - device.gatt.connect / disconnect / connected
- * - server.getPrimaryService(s) and service.getCharacteristic(s)
- * - characteristic.readValue / writeValue* / startNotifications and the
- *   `characteristicvaluechanged` event
- * - the `gattserverdisconnected` event
- * - device.watchAdvertisements and the `advertisementreceived` event (used to
- *   read the MAC address GAN/MoYu cubes put in their manufacturer data)
- */
+// iOS has no Web Bluetooth, so btcube-web is handed BluetoothDevice look-alikes backed by
+// CoreBluetooth, implementing only the GATT, notification and advertisement surface it uses.
 import {
   BleClient,
   numberToUUID,
@@ -46,9 +34,7 @@ function manufacturerDataMap(data?: Record<string, DataView>) {
   return map;
 }
 
-// CoreBluetooth only runs one scan per plugin instance, so the cube picker and
-// advertisement watching share this owner-tracked scanner.
-
+// CoreBluetooth runs one scan per plugin instance, so the picker and advertisement watching share it.
 let initialized: Promise<void> | null = null;
 
 function initializeBluetooth() {
@@ -72,10 +58,6 @@ function dispatchScanResult(result: ScanResult) {
   for (const listener of scanListeners.values()) listener(result);
 }
 
-/**
- * Starts (or joins) a duplicate-reporting scan. Every caller gets every result;
- * the underlying scan stops once the last listener leaves.
- */
 export async function startScan(listener: (result: ScanResult) => void) {
   await assertBluetoothReady();
   const token = Symbol('scan');
@@ -236,7 +218,6 @@ class NativeGattServer {
     return this.services.filter(s => s.uuid === uuid);
   }
 
-  /** @internal */
   markDisconnected() {
     const wasConnected = this.connected;
     this.connected = false;
@@ -260,7 +241,6 @@ export class NativeBluetoothDevice extends EventTarget {
     this.gatt = new NativeGattServer(this);
   }
 
-  /** @internal Called from the plugin's disconnect callback (idempotent). */
   handleDisconnect() {
     if (this.gatt.markDisconnected()) {
       this.dispatchEvent(new Event('gattserverdisconnected'));
@@ -284,8 +264,7 @@ export class NativeBluetoothDevice extends EventTarget {
     const { signal } = options;
     if (signal?.aborted) return;
 
-    // Replay the advertisement seen by the picker so the MAC is available
-    // immediately; listeners are attached before this method is called.
+    // Replay the picker's advertisement so the MAC is available before the next scan result.
     const cached = this.lastAdvertisement;
     if (cached?.manufacturerData && Object.keys(cached.manufacturerData).length > 0) {
       queueMicrotask(() => {
@@ -345,18 +324,12 @@ export function cubeBrand(name: string | undefined) {
   return 'Smart cube';
 }
 
-/**
- * The native device implements the slice of Web Bluetooth that btcube-web
- * uses (see the top of this file), not the whole interface, so this is the
- * one place it is presented as a BluetoothDevice.
- */
 const asWebBluetooth = (device: NativeBluetoothDevice) => device as unknown as BluetoothDevice;
 
 export function deviceFromScanResult(result: ScanResult) {
   return asWebBluetooth(new NativeBluetoothDevice(result.device.deviceId, scanResultName(result), result));
 }
 
-/** Recreates a device the system already knows (e.g. the last connected cube). */
 export async function retrieveDevice(deviceId: string, name?: string) {
   await assertBluetoothReady();
   const [device] = await BleClient.getDevices([deviceId]);

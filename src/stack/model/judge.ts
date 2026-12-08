@@ -2,7 +2,6 @@ import type { KPuzzle } from 'cubing/kpuzzle';
 import { AlgMatcher, type MoveLike } from '@/algs/logic/alg-matcher';
 import type { PoolAlg } from './types';
 
-/** How long moves must pause after another pair's comm before it counts as wrong. */
 export const WRONG_GRACE_MS = 900;
 
 const INVERSE = '\u0000inverse';
@@ -11,14 +10,8 @@ export type Judgement<E> =
   | { kind: 'correct'; moves: E[] }
   | { kind: 'wrong'; caseKey: string; inverse: boolean };
 
-/**
- * Judges the cube's moves against the pair being asked for.
- *
- * Its comm is correct the moment it completes. Another pair's comm, or the
- * inverse of this one, is only wrong once the moves pause: many comms are
- * conjugates whose inner commutator is another pair's comm, so the outer
- * moves may still be coming.
- */
+// Another pair's comm only counts as wrong once moves pause: many comms are conjugates whose
+// inner commutator is another pair's comm, so the outer moves may still be coming.
 export class CommJudge<E extends MoveLike> {
   private readonly expected: AlgMatcher<string, E>;
   private readonly others: AlgMatcher<string, E>;
@@ -34,14 +27,13 @@ export class CommJudge<E extends MoveLike> {
     this.target = target;
     this.expected.setCandidates([{ id: target.caseKey, alg: target.alg }]);
     this.others.setCandidates([
-      // The inverse goes first so it is reported as such, not as the inverse pair's own comm.
+      // First, so it is reported as an inverse rather than as the opposite pair's comm.
       { id: INVERSE, alg: target.alg, invert: true },
       ...pool.filter(p => p.caseKey !== target.caseKey && p.alg !== target.alg).map(p => ({ id: p.caseKey, alg: p.alg })),
     ]);
     this.pendingWrong = null;
   }
 
-  /** Stops judging but keeps buffered moves, so a comm started early still counts once a target is set. */
   pause() {
     this.target = null;
     this.expected.setCandidates([]);

@@ -146,10 +146,7 @@ function DesktopAnalysis() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="text-center space-y-2">
-        <h1 className="text-4xl font-bold text-foreground">Analysis Dashboard</h1>
-        <p className="text-default-500">Comprehensive insights into your solving performance</p>
-      </div>
+      <h1 className="text-4xl font-bold text-foreground">Analysis</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {OVERVIEW_CARDS.map(({ key, label, card, value, caption }) => (

@@ -4,7 +4,6 @@ import { ALG_SETS, type AlgSet } from './model/sets';
 
 type SheetSettings = {
   set: AlgSet;
-  /** Fill cases the solver has no alg for from the default sheet, rather than leaving them blank. */
   includeDefaults: boolean;
 };
 

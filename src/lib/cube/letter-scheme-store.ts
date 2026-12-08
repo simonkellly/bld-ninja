@@ -5,7 +5,6 @@ import type { Sticker } from './stickers';
 
 type SchemeState = {
   scheme: Preset | 'Custom';
-  /** The solver's own letters, kept while a preset is shown so switching back restores them. */
   custom: Letters | null;
 };
 
@@ -31,7 +30,6 @@ export function chooseScheme(scheme: Preset | 'Custom') {
   }));
 }
 
-/** Changes one sticker's letter, turning whatever is shown into the solver's custom scheme. */
 export function setLetter(sticker: Sticker, letter: string) {
   LetterSchemeStore.setState(state => ({ scheme: 'Custom', custom: { ...lettersOf(state), [sticker]: letter } }));
 }

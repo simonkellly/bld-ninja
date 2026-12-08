@@ -2,11 +2,9 @@ import { Store } from '@tanstack/react-store';
 import { persistStore, readStorage } from '@/lib/storage';
 
 type StackRecords = {
-  /** Best height per alg set. */
   best: Record<string, number>;
   runs: number;
   muted: boolean;
-  /** Fastest recall + execution per pair, keyed `set:pair`, in milliseconds. */
   pairBests: Record<string, number>;
 };
 
@@ -31,7 +29,6 @@ export function pairBestsFor(set: string) {
   );
 }
 
-/** Saves a finished run: the height if it's a best, and any faster pair times. */
 export function saveRun(set: string, height: number, bests: Map<string, number>) {
   StackRecordsStore.setState(state => {
     const pairBests = { ...state.pairBests };

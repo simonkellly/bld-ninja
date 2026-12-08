@@ -1,7 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import type { RequestBleDeviceOptions, ScanResult } from '@capacitor-community/bluetooth-le';
 
-// A fake of the Capacitor CoreBluetooth plugin, recording calls.
 type Notify = (value: DataView) => void;
 const calls: string[] = [];
 let disconnectCallback: ((id: string) => void) | undefined;
@@ -141,7 +140,6 @@ describe('native Web Bluetooth shim', () => {
       manufacturerData,
     });
     const progress: string[] = [];
-    // The fake plugin has no GAN service, so the connection fails after the address step.
     await expect(
       connectSmartCube({
         device,

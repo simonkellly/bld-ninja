@@ -1,7 +1,6 @@
 import { cn } from '@heroui/react';
 import type { Solve } from '@/timer/logic/timer-db';
 
-/** The last 12 attempts as green (success) / red (DNF) pills, oldest first. */
 export default function SuccessBar({ results, className }: { results: Solve[]; className?: string }) {
   const successes = results.slice(-12).map(r => r.solveState !== 'DNF');
   const padded: (boolean | null)[] = [...Array(12 - successes.length).fill(null), ...successes];

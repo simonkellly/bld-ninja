@@ -1,11 +1,6 @@
 import { BufferAttribute, BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/**
- * Geometry for the world around the tower, built procedurally with baked
- * vertex colours so each prop is a single draw call with no textures.
- */
-
 type Rand = () => number;
 
 export function seeded(seed: number): Rand {
@@ -31,7 +26,6 @@ function paint(geometry: BufferGeometry, colorAt: (x: number, y: number, z: numb
 
 const tmp = new Color();
 
-/** A rounded cone of a hill, smooth enough for painted bands and an icing cap in the shader. */
 export function hillGeometry(radius: number, height: number) {
   const points: Vector2[] = [];
   const steps = 32;
@@ -42,7 +36,6 @@ export function hillGeometry(radius: number, height: number) {
   return new LatheGeometry(points, 64);
 }
 
-/** A puffy cumulus: a cluster of overlapping spheres with a flattened base. */
 export function cloudGeometry(rand: Rand, size = 1, detail = 2) {
   const parts: BufferGeometry[] = [];
   const n = 4 + Math.floor(rand() * 3);
@@ -58,16 +51,13 @@ export function cloudGeometry(rand: Rand, size = 1, detail = 2) {
     g.translate((rand() - 0.5) * 1.4 * size, 0.75 * size + rand() * 0.2 * size, (rand() - 0.5) * 0.4 * size);
     parts.push(g);
   }
-  // Icosahedra are already non-indexed, so they merge as they are.
   const merged = mergeGeometries(parts);
   for (const p of parts) p.dispose();
-  // Flatten the underside a little, so clouds sit on an invisible shelf.
   const pos = merged.getAttribute('position');
   for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0) pos.setY(i, pos.getY(i) * 0.45);
   return merged;
 }
 
-/** A capsule tree in a vertical gradient, like the candy trees around a show course. */
 export function treeGeometry(height: number, top: string, bottom: string) {
   const radius = height * 0.2;
   const geometry = new CapsuleGeometry(radius, height - radius * 2, 4, 14);
@@ -77,7 +67,6 @@ export function treeGeometry(height: number, top: string, bottom: string) {
   return paint(geometry, (_x, y) => tmp.copy(a).lerp(b, Math.min(1, Math.max(0, y / height))));
 }
 
-/** A hot-air balloon's teardrop envelope (stripes come from its material), centred on its widest point. */
 export function balloonEnvelope() {
   const envelope = new SphereGeometry(1, 40, 24);
   envelope.scale(1, 1.18, 1);
@@ -94,7 +83,6 @@ export function balloonEnvelope() {
   return envelope;
 }
 
-/** The basket and ropes hanging under a balloon envelope. */
 export function balloonBasket() {
   const basket = new CylinderGeometry(0.22, 0.18, 0.22, 20);
   basket.translate(0, -1.62, 0);
@@ -109,7 +97,6 @@ export function balloonBasket() {
   return mergeGeometries([basket, ...ropes].map(g => g.toNonIndexed()));
 }
 
-/** A hexagonal floating platform: a pale top on a coloured rim. */
 export function hexGeometry(rim: string) {
   const top = new CylinderGeometry(1, 1, 0.12, 6, 1);
   top.translate(0, 0.06, 0);
@@ -120,10 +107,6 @@ export function hexGeometry(rim: string) {
   return mergeGeometries([top.toNonIndexed(), side.toNonIndexed()]);
 }
 
-/**
- * A floating hexagonal platform with softly bevelled edges, standing on
- * y = 0. Group 0 is the top and bottom faces, group 1 the sides.
- */
 export function hexPlatformGeometry(radius: number, height: number) {
   const bevel = Math.min(0.06, height * 0.3);
   const shape = new Shape();

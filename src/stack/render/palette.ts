@@ -1,11 +1,5 @@
 import { Color } from 'three';
 
-/**
- * The tower is painted from a small set of candy colours, equally bright so
- * none jumps out. Each floor draws a colour that differs from the two below
- * it, from a shuffled bag so every colour comes round evenly, and every
- * milestone floor is pearl.
- */
 const CANDY = ['#ff6fae', '#ff8a66', '#ffc93c', '#5bd99c', '#4dbdff', '#a68bff', '#ff9f43'];
 const PEARL = '#fff3f6';
 
@@ -18,19 +12,16 @@ export class BlockPalette {
     this.reseed(seed);
   }
 
-  /** Starts a new sequence: each run gets its own. */
   reseed(seed = Math.random()) {
     this.seed = Math.floor(seed * 2 ** 31) || 1;
     this.order.length = 0;
     this.bag = [];
   }
 
-  /** Whether a floor is a milestone floor (every `milestone`th height). */
   static isMilestone(floor: number, milestone: number) {
     return floor >= 0 && (floor + 1) % milestone === 0;
   }
 
-  /** The colour of a floor; floor -1 is the plinth under the tower. */
   color(floor: number, milestone: number, out = new Color()) {
     if (BlockPalette.isMilestone(floor, milestone)) return out.set(PEARL);
     const index = floor + 1;
@@ -56,11 +47,6 @@ export class BlockPalette {
   }
 }
 
-/**
- * The sky the tower climbs through: a bright show-day morning, a candy
- * sunset, a violet dusk, then a starry night. Each stop is the palette at
- * that height in floors; the world blends between them as the tower rises.
- */
 type SkyStop = { at: number; top: string; mid: string; bottom: string; sun: string; cloud: string; shade: string; haze: string; light: string };
 
 const STOPS: SkyStop[] = [

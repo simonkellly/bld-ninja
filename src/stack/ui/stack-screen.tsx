@@ -10,10 +10,9 @@ import { openCubeSheet, updateShell } from '@/mobile/shell-store';
 import { StackHudStore } from '../hud';
 import { StackRecordsStore } from '../stack-store';
 import { useStackGame } from '../use-stack-game';
-import { PauseOverlay, PlayHud, ResultsSheet, StartOverlay } from './overlays';
+import { PauseOverlay, PlayHud, RunResults, StartOverlay } from './overlays';
 import { PairTag } from './pair-tag';
 
-/** Reads the device's safe-area insets in pixels, for laying out the 3D view around the overlays. */
 function useSafeArea() {
   const [area, setArea] = useState({ top: 0, bottom: 0 });
   useEffect(() => {
@@ -54,7 +53,6 @@ export default function StackScreen() {
     };
   }, []);
 
-  // Keep the tower centred in whatever space the overlays leave.
   useEffect(() => {
     const top = Math.max(safe.top, 16);
     const bottom = Math.max(safe.bottom, 16);
@@ -66,7 +64,6 @@ export default function StackScreen() {
   const toggleMute = () => StackRecordsStore.setState(s => ({ ...s, muted: !s.muted }));
   const close = () => void navigate({ to: '/algs' });
 
-  // Keyboard: space starts (and drops in tap mode), escape pauses.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shouldIgnoreEvent(event)) return;
@@ -111,7 +108,7 @@ export default function StackScreen() {
       )}
       {playing && <PlayHud onPause={() => game.setPaused(true)} onDecline={game.declineRevive} />}
       {playing && game.paused && <PauseOverlay muted={muted} onResume={() => game.setPaused(false)} onQuit={game.showStart} onToggleMute={toggleMute} />}
-      {result && <ResultsSheet result={result} best={best} onAgain={game.start} onDone={game.showStart} sheetRef={sheetRef} />}
+      {result && <RunResults result={result} best={best} onAgain={game.start} onDone={game.showStart} sheetRef={sheetRef} />}
     </div>
   );
 }

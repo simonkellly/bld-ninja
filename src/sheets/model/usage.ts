@@ -1,24 +1,22 @@
 import { median } from '@/algs/logic/alg-stats';
 import type { AlgAttempt } from '@/algs/logic/alg-db';
 import { faceTurns } from '@/lib/cube/face-turns';
+import { groupBy } from '@/lib/group-by';
 import type { Solve } from '@/timer/logic/timer-db';
 import { caseId, type Case, type CaseId } from './cases';
 import type { CaseIdentifier } from './identify';
 import type { SheetAlgs } from './sheet-csv';
 import type { AlgSet } from './sets';
 
-/** One clean execution of a case, from a solve reconstruction or the trainer. */
 export type Execution = {
   set: AlgSet;
   case: Case;
   alg: string;
   timestamp: number;
-  /** Milliseconds the alg took, when known. */
   duration: number | null;
   from: 'solve' | 'trainer';
 };
 
-/** One way of doing a case: every execution with the same moves, however it was notated. */
 export type Variant = {
   alg: string;
   moves: string;
@@ -27,16 +25,13 @@ export type Variant = {
   trainer: number;
   lastUsed: number;
   medianDuration: number | null;
-  /** The default sheet's alg for the case has the same moves. */
   isDefault: boolean;
 };
 
-/** Each case's variants, most used first. */
 export type CaseUsage = ReadonlyMap<CaseId, readonly Variant[]>;
 
 const movesCache = new Map<string, string>();
 
-/** The face turns an alg comes to, so differently notated executions of it compare equal. */
 export function movesOf(alg: string) {
   let moves = movesCache.get(alg);
   if (moves === undefined) {
@@ -77,9 +72,8 @@ function mostCommon(values: string[]) {
 
 function toVariant(moves: string, executions: Execution[], defaultAlg: string | undefined): Variant {
   const isDefault = defaultAlg !== undefined && movesOf(defaultAlg) === moves;
-  const durations = executions.flatMap(e => (e.duration === null ? [] : [e.duration])).sort((a, b) => a - b);
+  const durations = executions.flatMap(e => (e.duration === null ? [] : [e.duration]));
   return {
-    // Read like the sheet when it is the sheet's alg, otherwise as the solver most often notated it.
     alg: isDefault ? defaultAlg : mostCommon(executions.map(e => e.alg)),
     moves,
     count: executions.length,
@@ -94,25 +88,14 @@ function toVariant(moves: string, executions: Execution[], defaultAlg: string | 
 const byPreference = (a: Variant, b: Variant) =>
   b.count - a.count || Number(b.isDefault) - Number(a.isDefault) || b.lastUsed - a.lastUsed;
 
-/** Groups one set's executions into variants per case, noting which matches the default sheet's alg. */
 export function caseUsage(executions: readonly Execution[], defaultAlgOf: (c: Case) => string | undefined): CaseUsage {
-  const byCase = new Map<CaseId, { case: Case; variants: Map<string, Execution[]> }>();
-  for (const execution of executions) {
-    const id = caseId(execution.case);
-    const entry = byCase.get(id) ?? { case: execution.case, variants: new Map<string, Execution[]>() };
-    const moves = movesOf(execution.alg);
-    const group = entry.variants.get(moves);
-    if (group) group.push(execution);
-    else entry.variants.set(moves, [execution]);
-    byCase.set(id, entry);
-  }
   return new Map(
-    [...byCase].map(([id, entry]) => {
-      const defaultAlg = defaultAlgOf(entry.case);
-      return [id, [...entry.variants].map(([moves, group]) => toVariant(moves, group, defaultAlg)).sort(byPreference)];
+    [...groupBy(executions, execution => caseId(execution.case))].map(([id, group]) => {
+      const defaultAlg = defaultAlgOf(group[0].case);
+      const variants = [...groupBy(group, execution => movesOf(execution.alg))].map(([moves, same]) => toVariant(moves, same, defaultAlg));
+      return [id, variants.sort(byPreference)];
     })
   );
 }
 
-/** The alg the solver uses most for each case. */
 export const mostUsedAlgs = (usage: CaseUsage): SheetAlgs => new Map([...usage].map(([id, variants]) => [id, variants[0].alg]));

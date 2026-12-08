@@ -8,9 +8,7 @@ interface AlgAttempt {
   retries: number;
   timestamp: number;
   time: number;
-  /** Set when the attempt came from a Stack run: when that run started. */
   run?: number;
-  /** The alg as executed, notated like solve reconstructions. Missing on attempts from before it was recorded. */
   alg?: string;
 }
 

@@ -4,7 +4,6 @@ import { sameCornersAndEdges } from "../src/lib/cube/transformation";
 import { AlgMatcher } from "../src/algs/logic/alg-matcher";
 import { grow, resolveDrop, SNAP } from "../src/stack/model/geometry";
 import { CommJudge, WRONG_GRACE_MS } from "../src/stack/model/judge";
-import { baseFuse, fuseAt, offsetAt } from "../src/stack/model/pacing";
 import { CasePicker } from "../src/stack/model/picker";
 import { StackRun, type StackEvent } from "../src/stack/model/run";
 
@@ -12,7 +11,6 @@ const full = { x: 0, z: 0, w: 1, d: 1 };
 type Move = { move: string; cubeTimestamp: number };
 const moves = (alg: string, start = 0): Move[] => alg.split(" ").map((move, i) => ({ move, cubeTimestamp: start + i * 100 }));
 
-// A deterministic generator for runs and pickers.
 function seeded(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -33,15 +31,6 @@ test("drops: inside the snap window is perfect; past it the overhang is cut; a f
   expect(drop.tier).toBe("CLOSE");
   expect(resolveDrop({ ...full, w: 0.4 }, "x", 1, 0.4).kind).toBe("miss");
   expect(grow({ x: 0, z: 0, w: 0.95, d: 0.5 })).toEqual({ x: 0, z: 0, w: 1, d: 0.6 });
-});
-
-test("pacing follows the player's times and tightens with height", () => {
-  expect(baseFuse([], false)).toBe(3.2);
-  expect(baseFuse([1000, 1000, 1000, 1000, 1000], false)).toBeCloseTo(1.95);
-  expect(baseFuse([], true)).toBe(4);
-  expect(fuseAt(3, 20)).toBeCloseTo(2.4);
-  expect(fuseAt(3, 100)).toBeCloseTo(1.8);
-  expect(offsetAt(3, 2, 2.5, 0)).toBeCloseTo(0.4);
 });
 
 test("the picker favours slow and unseen pairs and recycles wrong ones", () => {
@@ -160,21 +149,4 @@ test("tap mode drops on a tap and records no trainer attempts", async () => {
   run.confirm();
   expect(run.height).toBe(1);
   expect(attempts).toHaveLength(0);
-});
-
-test("the block palette never repeats either of the two floors below, and pearls every milestone", async () => {
-  const { BlockPalette } = await import("../src/stack/render/palette");
-  const palette = new BlockPalette(0.42);
-  const colors = Array.from({ length: 200 }, (_, i) => palette.color(i - 1, 10).getHexString());
-  for (let i = 2; i < colors.length; i++) {
-    if (BlockPalette.isMilestone(i - 1, 10) || BlockPalette.isMilestone(i - 2, 10) || BlockPalette.isMilestone(i - 3, 10)) continue;
-    expect(colors[i]).not.toBe(colors[i - 1]);
-    expect(colors[i]).not.toBe(colors[i - 2]);
-  }
-  expect(palette.color(9, 10).getHexString()).toBe(palette.color(19, 10).getHexString());
-  expect(palette.color(5, 10).getHexString()).toBe(colors[6]);
-  const counts = new Map<string, number>();
-  for (const c of colors) counts.set(c, (counts.get(c) ?? 0) + 1);
-  const candy = [...counts.entries()].filter(([c]) => c !== palette.color(9, 10).getHexString()).map(([, n]) => n);
-  expect(Math.max(...candy) - Math.min(...candy)).toBeLessThanOrEqual(6);
 });

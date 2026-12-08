@@ -19,11 +19,9 @@ export function SetPicker({ set, className }: { set: AlgSet; className?: string 
   );
 }
 
-/** Type a letter pair to jump straight to it. */
 export function FindPair({ page, className }: { page: SheetsPage; className?: string }) {
   const [text, setText] = useState('');
   const { set, letters } = page;
-  // Schemes are usually upper case, but a custom one may not be.
   const find = (pair: string) => caseFromLabel(set, letters, pair) ?? caseFromLabel(set, letters, pair.toLocaleUpperCase());
   const invalid = [...text].length === 2 && !find(text);
 
@@ -53,7 +51,6 @@ export function FindPair({ page, className }: { page: SheetsPage; className?: st
   );
 }
 
-/** First letters to browse by, in a grid that fits a phone without scrolling. */
 export function LetterPicker({ page, className }: { page: SheetsPage; className?: string }) {
   const { set, letters, first, selectFirst } = page;
   return (

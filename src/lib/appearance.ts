@@ -3,7 +3,7 @@ import { isNative } from '@/lib/platform';
 
 export type Appearance = 'system' | 'light' | 'dark';
 
-// Shares the key used by @heroui/use-theme on the desktop layout.
+// Shared with @heroui/use-theme on the desktop layout.
 const KEY = 'heroui-theme';
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -47,7 +47,6 @@ export function setAppearance(preference: Appearance) {
   try {
     localStorage.setItem(KEY, preference);
   } catch {
-    // Persistence is best effort.
   }
   AppearanceStore.setState(() => ({ preference }));
   apply();

@@ -6,15 +6,12 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#000000',
   ios: {
-    // Safe areas are handled in CSS with env(safe-area-inset-*).
     contentInset: 'never',
-    // The page itself never scrolls; inner lists do.
     scrollEnabled: false,
     backgroundColor: '#000000',
   },
   plugins: {
     Keyboard: {
-      // Shrink the web view so bottom sheets with inputs sit above the keyboard.
       resize: 'native',
       resizeOnFullScreen: true,
     },

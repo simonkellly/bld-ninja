@@ -5,7 +5,6 @@ import { ResultsStore } from "./result-store";
 import { SessionStore } from "./session-store";
 import { timerDb } from "./timer-db";
 
-/** Keeps ResultsStore in sync with the solves of the active session. */
 export function useSessionResults() {
   const currentSession = useStore(SessionStore, state => state.activeSession);
   const results = useLiveQuery(
@@ -19,6 +18,4 @@ export function useSessionResults() {
       results: results ?? [],
     }));
   }, [results]);
-
-  return results;
 }

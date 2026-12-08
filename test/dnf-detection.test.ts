@@ -10,7 +10,6 @@ const NAMES = {
   CORNERS: ['UFR', 'URB', 'UBL', 'ULF', 'DRF', 'DFL', 'DLB', 'DBR'],
 };
 
-/** A sticker by name, e.g. "RU" (R sticker of UR) or "FUL" (F sticker of ULF). */
 function sticker(name: string) {
   const orbit = name.length === 2 ? 'EDGES' : 'CORNERS';
   for (const [pos, home] of NAMES[orbit].entries()) {
@@ -21,10 +20,6 @@ function sticker(name: string) {
   throw new Error(`Unknown sticker ${name}`);
 }
 
-/**
- * A transformation from sticker cycles, e.g. cycle(['UB', 'DL', 'FR']) moves
- * the UB sticker to DL, DL to FR and FR to UB. No buffer is implied.
- */
 function cycle(...cycles: string[][]) {
   const data = structuredClone(puzzle.identityTransformation().transformationData);
   for (const names of cycles) {
@@ -41,11 +36,9 @@ function cycle(...cycles: string[][]) {
 
 const alg = (transformation: KTransformation, type: AlgType = 'Edge') => ({ transformation, type });
 
-/** A scramble that the given algs solve exactly. */
 const scrambleFor = (algs: KTransformation[]) =>
   algs.reduce((t, a) => t.applyTransformation(a), puzzle.identityTransformation()).invert();
 
-// Deliberately unconventional: no shared buffer, corners mixed with edges, a 2-flip and a twist.
 const A = cycle(['UB', 'DL', 'FR']);
 const B = cycle(['BR', 'LF', 'DF']);
 const C = cycle(['UFR', 'DBR', 'LUB']);
@@ -109,11 +102,9 @@ describe('method-agnostic DNF detection', () => {
   });
 
   test('a missing alg must look like something the solve did elsewhere', () => {
-    // No 2-flip was done anywhere, so a missing one is not assumed; the leftover is reported instead.
     const withoutFlip = run([A, B, C, D, E], ['Edge', 'Edge', 'Corner', 'Edge', 'Corner']);
     expect(withoutFlip?.reason).toBe('Unknown');
     expect(withoutFlip?.details[0]).toBe('Left unsolved: UL flipped DR flipped');
-    // With another 2-flip in the solve, the same gap reads as a missed alg.
     const otherFlip = cycle(['UB', 'BU'], ['FL', 'LF']);
     const scrambleWithFlips = scrambleFor([...SOLUTION, otherFlip]);
     const types: AlgType[] = ['Edge', 'Edge', 'Corner', 'Edge', 'Corner', 'Flip'];

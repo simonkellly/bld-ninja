@@ -3,7 +3,6 @@ import edgesCsv from '../data/uf-edges.csv?raw';
 import { parseSheetCsv, type SheetAlgs } from './sheet-csv';
 import type { AlgSet } from './sets';
 
-/** The pre-made sheets every solver starts from, kept as their original Google Sheets exports. */
 const DEFAULT_CSV: Record<AlgSet, string> = {
   'UFR Corners': cornersCsv,
   'UF Edges': edgesCsv,

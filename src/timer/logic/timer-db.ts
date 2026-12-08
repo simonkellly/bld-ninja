@@ -61,7 +61,6 @@ export type Comm = {
 export type AnalysisResult = {
   algs: Comm[];
   dnfReason?: DnfReason;
-  /** Human readable explanation of the DNF, e.g. "Alg 4 did (UF DR UL) but (UF DL UL) was needed". */
   dnfDetails?: string[];
 }
 

@@ -3,23 +3,10 @@ import { cyclesOf, isIdentity, movedPieces, normalise, ORBITS, stickerName } fro
 import type { AlgType } from '@/timer/cube/solution-parser';
 import type { AlgIssue, DnfReason } from '@/timer/logic/timer-db';
 
-/**
- * Explains DNFs without assuming anything about the solving method: no
- * buffer, no memo order, no particular kind of alg.
- *
- * A solve is `scramble · alg1 · … · algN` and a DNF means that product is not
- * the identity. A mistake is a small change to the sequence that would have
- * made it the identity: an alg removed, an alg replaced, or an alg added.
- * Group theory gives the needed alg directly (`prefix⁻¹ · suffix⁻¹`), so the
- * only judgement left is whether it is believable, and that is decided by
- * the solve itself: the replacement must have the same shape as the alg it
- * replaces, or as an alg the solver used elsewhere in the same solve.
- */
+// A solve is scramble · alg1 · … · algN, and a DNF means that product is not the identity.
+// A mistake is an alg removed, replaced or added; group theory gives the needed alg directly
+// (prefix⁻¹ · suffix⁻¹), and it is believable only if its shape matches an alg used in the solve.
 
-/**
- * The shape of a transformation: how many pieces of each orbit it cycles,
- * and which are flipped or twisted, ignoring which pieces they are.
- */
 export function shapeOf(t: KTransformation) {
   return cyclesOf(t)
     .map(c => `${c.orbit}:${c.stickers.length}${c.twist ? 't' : ''}`)
@@ -27,7 +14,6 @@ export function shapeOf(t: KTransformation) {
     .join(',');
 }
 
-/** Cycle notation: (UF DL BR) moves the UF sticker to DL, DL to BR, BR to UF. */
 export function describeTransformation(t: KTransformation) {
   return cyclesOf(t)
     .map(({ orbit, stickers, twist }) => {
@@ -41,7 +27,6 @@ export function describeTransformation(t: KTransformation) {
 
 const pieceKeys = (t: KTransformation) => new Set(ORBITS.flatMap(orbit => movedPieces(t, orbit).map(p => `${orbit}${p}`)));
 
-/** A leftover of exactly one edge swap and one corner swap: parity was not fixed. */
 function isParity(t: KTransformation) {
   const cycles = cyclesOf(t);
   return (
@@ -57,7 +42,6 @@ export type SolveAlg = { transformation: KTransformation; type: AlgType };
 type Mistake =
   | { kind: 'Extra Alg' | 'Inverse'; alg: number }
   | { kind: 'Wrong Sticker' | 'Wrong Target' | 'Wrong Alg' | 'Bad Execution'; alg: number; needed: KTransformation }
-  /** `before` is the alg the missing one should have come before (algs.length for the end), or null if unclear. */
   | { kind: 'Missed Alg'; before: number | null; needed: KTransformation };
 
 const RANK: Record<Mistake['kind'], number> = {
@@ -93,21 +77,15 @@ class SolveSequence {
     return normalise(this.prefix[this.algs.length].invert());
   }
 
-  /** The alg that, put in place of alg `i`, would have solved the cube. */
   replacementFor(i: number) {
     return normalise(this.prefix[i].invert().applyTransformation(this.suffix[i + 1].invert()));
   }
 
-  /** The alg that, done before alg `k` (or at the end), would have solved the cube. */
   insertionAt(k: number) {
     return normalise(this.prefix[k].invert().applyTransformation(this.suffix[k].invert()));
   }
 }
 
-/**
- * Finds every single mistake that explains the solve, judged only against
- * the algs of the solve itself. Best explanation first.
- */
 function singleMistakes(sequence: SolveSequence, shapesUsed: Set<string>): Mistake[] {
   const { algs } = sequence;
   const found: Mistake[] = [];
@@ -136,10 +114,6 @@ function singleMistakes(sequence: SolveSequence, shapesUsed: Set<string>): Mista
     }
   }
 
-  // A missing alg has the same shape wherever it could go (each candidate is
-  // a conjugate of the leftover), so only its shape needs checking. It most
-  // likely belongs in the first gap where it shares pieces with both
-  // neighbouring algs.
   const leftover = sequence.leftover;
   if (!isIdentity(leftover) && shapesUsed.has(shapeOf(leftover))) {
     let before: number | null = null;
@@ -154,12 +128,10 @@ function singleMistakes(sequence: SolveSequence, shapesUsed: Set<string>): Mista
   return found.sort((a, b) => RANK[a.kind] - RANK[b.kind]);
 }
 
-/** Shapes of the cleanly executed algs: what this solver's algs look like. */
 function shapesOf(algs: SolveAlg[]) {
   return new Set(algs.filter(a => a.type !== 'Unknown').map(a => shapeOf(a.transformation)));
 }
 
-/** Two mistakes: an alg left out or inverted somewhere, plus one single mistake elsewhere. */
 function doubleMistakes(scramble: KTransformation, algs: SolveAlg[], shapesUsed: Set<string>): [Mistake, Mistake] | null {
   for (let j = 0; j < algs.length; j++) {
     const variants: [Mistake, SolveAlg[]][] = [
@@ -171,7 +143,7 @@ function doubleMistakes(scramble: KTransformation, algs: SolveAlg[], shapesUsed:
         m => m.kind !== 'Extra Alg' && m.kind !== 'Inverse'
       );
       if (!second) continue;
-      // Indices in `second` refer to the changed list: map them back.
+      // Indices in `second` refer to the changed list.
       const back = (i: number) => (first.kind === 'Extra Alg' && i >= j ? i + 1 : i);
       if (second.kind === 'Missed Alg') {
         return [first, { ...second, before: second.before === null ? null : back(second.before) }];
@@ -213,10 +185,6 @@ function describeMistake(mistake: Mistake, algs: SolveAlg[]) {
 const issueFor = (mistake: Mistake): [number, AlgIssue] | null =>
   mistake.kind === 'Missed Alg' ? null : [mistake.alg, mistake.kind];
 
-/**
- * Explains a DNF from the scramble and the algs as executed. Returns null
- * if the solve is actually solved.
- */
 export function explainDnf(scramble: KTransformation, algs: SolveAlg[]): DnfExplanation | null {
   const normalised = algs.map(a => ({ ...a, transformation: normalise(a.transformation) }));
   const sequence = new SolveSequence(scramble, normalised);

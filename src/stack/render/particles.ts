@@ -4,10 +4,6 @@ type Particle = { x: number; y: number; z: number; vx: number; vy: number; vz: n
 
 const MAX = 600;
 
-/**
- * Soft glowing points, additively blended so they bloom: sparks on perfect
- * drops, embers on wrong comms, confetti-light on milestones.
- */
 export class Particles {
   readonly points: Points;
   private readonly items: Particle[] = [];
@@ -59,7 +55,6 @@ export class Particles {
     this.points.frustumCulled = false;
   }
 
-  /** Pixels per world unit at the current zoom, so particle sizes track the camera. */
   setScale(pixelsPerUnit: number) {
     this.material.uniforms.uScale.value = pixelsPerUnit;
   }
@@ -90,7 +85,6 @@ export class Particles {
     }
   }
 
-  /** Sparks running around a rectangle's edge, for perfect drops. */
   edgeBurst(x: number, y: number, z: number, w: number, d: number, color: Color | string, count: number) {
     const c = typeof color === 'string' ? this.tmp.set(color).clone() : color;
     for (let i = 0; i < count && this.items.length < MAX; i++) {

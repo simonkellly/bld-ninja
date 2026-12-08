@@ -4,15 +4,9 @@ import { parseCsv } from '@/lib/csv';
 import { caseId, isCaseOf, type Case, type CaseId } from './cases';
 import { targetsByLetter, type AlgSet } from './sets';
 
-/**
- * Sheets are grids with first targets across the top and second targets down
- * the side, each labelled like "A - (UBL)". The sticker in brackets is what
- * identifies a row or column, so any letter scheme reads back the same.
- */
-
+// Rows and columns are labelled like "A - (UBL)"; the bracketed sticker identifies them, so any scheme reads back.
 const CORNER_LABEL = 'Last / First';
 
-/** The algs a sheet writes out explicitly, by case. */
 export type SheetAlgs = ReadonlyMap<CaseId, string>;
 
 function stickerInLabel(label: string): Sticker {
@@ -38,7 +32,6 @@ export function parseSheetCsv(set: AlgSet, text: string): SheetAlgs {
   return algs;
 }
 
-/** The sheet as a grid of strings, header row and column included. */
 export function sheetGrid(set: AlgSet, letters: Letters, algFor: (c: Case) => string | undefined): string[][] {
   const order = targetsByLetter(set, letters);
   const label = (sticker: Sticker) => `${letters[sticker]} - (${sticker})`;

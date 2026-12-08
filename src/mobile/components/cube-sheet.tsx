@@ -44,7 +44,7 @@ function ConnectedCube() {
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-base font-semibold">{cube.device.name ?? 'Smart cube'}</span>
           <span className="truncate text-[13px] text-default-500">
-            {brandFor(cube.protocol)} · Connected{cube.macAddress ? ` · ${cube.macAddress}` : ''}
+            {brandFor(cube.protocol)}{cube.macAddress ? ` · ${cube.macAddress}` : ''}
           </span>
         </div>
       </div>

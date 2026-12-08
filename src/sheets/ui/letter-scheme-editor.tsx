@@ -7,7 +7,6 @@ import { FACE_STICKERS, pieceTypeOf, samePiece, type Face, type Sticker } from '
 import Segmented from '@/mobile/components/segmented';
 import { ALG_SETS, SET_INFO } from '../model/sets';
 
-/** Faces in the order the unfolded cube reads, with where each sits (in face units). */
 const NET: readonly { face: Face; col: number; row: number }[] = [
   { face: 'U', col: 1, row: 0 },
   { face: 'L', col: 0, row: 1 },
@@ -17,11 +16,9 @@ const NET: readonly { face: Face; col: number; row: number }[] = [
   { face: 'D', col: 1, row: 2 },
 ];
 
-/** Grid spots of a face's stickers, clockwise from the top-left, matching `FACE_STICKERS`. */
 const CORNER_SPOTS = [[0, 0], [0, 2], [2, 2], [2, 0]] as const;
 const EDGE_SPOTS = [[0, 1], [1, 2], [2, 1], [1, 0]] as const;
 
-/** Standard colour scheme: white top, green front. */
 const FACE_COLOR: Record<Face, { tint: string; solid: string; ink: string }> = {
   U: { tint: 'rgba(161, 161, 170, 0.16)', solid: '#ffffff', ink: '#18181b' },
   F: { tint: 'rgba(34, 197, 94, 0.22)', solid: '#16a34a', ink: '#ffffff' },
@@ -35,7 +32,6 @@ const NET_ORDER: readonly Sticker[] = NET.flatMap(({ face }) => [...FACE_STICKER
 const BUFFERS = ALG_SETS.map(set => SET_INFO[set].buffer);
 const isOnBuffer = (sticker: Sticker) => BUFFERS.some(buffer => samePiece(buffer, sticker));
 
-/** Pick a preset or type letters straight onto an unfolded cube. */
 export default function LetterSchemeEditor() {
   const scheme = useStore(LetterSchemeStore, state => state.scheme);
   const letters = useLetters();
@@ -44,7 +40,6 @@ export default function LetterSchemeEditor() {
   const [focused, setFocused] = useState<Sticker | null>(null);
   const inputs = useRef(new Map<Sticker, HTMLInputElement>());
 
-  /** After a letter is typed, move on to the next sticker of the same kind. */
   const advanceFrom = (sticker: Sticker) => {
     const sameKind = NET_ORDER.filter(s => pieceTypeOf(s) === pieceTypeOf(sticker));
     inputs.current.get(sameKind[sameKind.indexOf(sticker) + 1])?.focus();

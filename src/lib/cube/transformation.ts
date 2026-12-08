@@ -1,20 +1,17 @@
 import type { KPuzzle, KTransformation } from 'cubing/kpuzzle';
 import { isSticker, stickerOnFace, type Sticker } from './stickers';
 
-/** Sticker-level reading of cubing.js transformations, shared by solve analysis and alg sheets. */
-
 export type Orbit = 'EDGES' | 'CORNERS';
 export const ORBITS = ['EDGES', 'CORNERS'] as const;
 const SIZE: Record<Orbit, number> = { EDGES: 12, CORNERS: 8 };
 const MOD: Record<Orbit, number> = { EDGES: 2, CORNERS: 3 };
 
-/** cubing.js piece names; face `f` of a piece is the `f`-th letter of its name. */
+// Face f of a piece is the f-th letter of its cubing.js name.
 const PIECE_NAMES: Record<Orbit, readonly string[]> = {
   EDGES: ['UF', 'UR', 'UB', 'UL', 'DF', 'DR', 'DB', 'DL', 'FR', 'FL', 'BR', 'BL'],
   CORNERS: ['UFR', 'URB', 'UBL', 'ULF', 'DRF', 'DFL', 'DLB', 'DBR'],
 };
 
-/** A sticker as cubing.js sees it: a piece position and which of its faces. */
 export type KSticker = { orbit: Orbit; pos: number; face: number };
 
 export function stickerName({ orbit, pos, face }: KSticker): Sticker {
@@ -40,11 +37,8 @@ export function kSticker(name: string): KSticker {
 
 const mod = (value: number, m: number) => ((value % m) + m) % m;
 
-/**
- * Where a transformation sends the sticker at a location. In cubing.js,
- * position `i` receives the piece from `permutation[i]`, twisted by
- * `orientationDelta[i]`, so the sticker on face `f` lands on face `f - delta`.
- */
+// Position i receives the piece from permutation[i], twisted by orientationDelta[i],
+// so the sticker on face f lands on face f - delta.
 export function image(t: KTransformation, { orbit, pos, face }: KSticker): KSticker {
   const data = t.transformationData[orbit];
   const target = data.permutation.indexOf(pos);
@@ -60,11 +54,6 @@ export function movedPieces(t: KTransformation, orbit: Orbit) {
   return moved;
 }
 
-/**
- * True when two transformations move every corner and edge identically.
- * Centres are ignored, so slice moves and rotations that leave the pieces in
- * the same place still count as the same algorithm.
- */
 export function sameCornersAndEdges(a: KTransformation, b: KTransformation) {
   for (const orbit of ORBITS) {
     const x = a.transformationData[orbit];
@@ -98,14 +87,12 @@ function wholeCubeRotations(puzzle: KPuzzle) {
   return rotations;
 }
 
-/** Removes any whole-cube rotation (slice and wide moves move the centres). */
 export function normalise(t: KTransformation) {
   const home = (x: KTransformation) => x.transformationData['CENTERS'].permutation.every((c, i) => c === i);
   if (home(t)) return t;
   return wholeCubeRotations(t.kpuzzle).map(r => t.applyTransformation(r)).find(home) ?? t;
 }
 
-/** One cycle of a transformation, followed sticker by sticker from its lowest piece. */
 export type Cycle = { orbit: Orbit; stickers: KSticker[]; twist: number };
 
 export function cyclesOf(t: KTransformation): Cycle[] {

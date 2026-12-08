@@ -6,7 +6,6 @@ export function solutionString(solve: Solve) {
   return solve.moves.map(move => move.move).join(' ');
 }
 
-/** Reconstruction of a solve on alg.cubing.net, annotated with its algs when analysed. */
 export function reconUrl(solve: Solve) {
   const algs = solve.analysis?.algs?.map(alg => `${alg.alg} // ${alg.type}`).join('\n');
   return `https://alg.cubing.net/?${new URLSearchParams({
@@ -20,7 +19,6 @@ export async function reanalyseSolve(solve: Solve) {
   await timerDb.solves.update(solve.id!, { solveState, analysis });
 }
 
-/** Runs the current analysis over every stored solve so new DNF checks apply to old solves. */
 async function reanalyseAllSolves(onProgress: (done: number, total: number) => void) {
   const solves = (await timerDb.solves.toArray()).filter(solve => solve.moves.length > 0);
   onProgress(0, solves.length);

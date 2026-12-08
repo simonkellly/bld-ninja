@@ -1,8 +1,8 @@
 import { Button, cn, Skeleton, Switch } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { Minus, Plus } from 'lucide-react';
-import { AlgStore } from '@/algs/logic/alg-store';
-import { MoveStore } from '@/algs/logic/use-alg-trainer';
+import { AlgStore, MAX_CHUNK, setChunkSize, setSelectedCases, setTrainInverses } from '@/algs/logic/alg-store';
+import { MoveStore, setShowMoves } from '@/algs/logic/use-alg-trainer';
 import { useTrainerLetters } from '@/algs/logic/use-trainer-letters';
 import { haptics } from '@/lib/platform';
 import Sheet from './sheet';
@@ -31,16 +31,8 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
 
   const toggle = (letter: string) => {
     void haptics.tap();
-    AlgStore.setState(prev => ({
-      ...prev,
-      selectedCases: prev.selectedCases.includes(letter)
-        ? prev.selectedCases.filter(c => c !== letter)
-        : [...prev.selectedCases, letter],
-    }));
+    setSelectedCases(selectedCases.includes(letter) ? selectedCases.filter(c => c !== letter) : [...selectedCases, letter]);
   };
-
-  const setChunk = (value: number) =>
-    AlgStore.setState(prev => ({ ...prev, chunkSize: Math.max(1, Math.min(6, value)) }));
 
   return (
     <Sheet
@@ -74,10 +66,10 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
           <Skeleton className="h-40 rounded-2xl" />
         )}
         <div className="grid grid-cols-2 gap-2.5">
-          <Button variant="bordered" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => AlgStore.setState(prev => ({ ...prev, selectedCases: [] }))}>
+          <Button variant="bordered" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => setSelectedCases([])}>
             Clear
           </Button>
-          <Button variant="flat" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => AlgStore.setState(prev => ({ ...prev, selectedCases: cases }))}>
+          <Button variant="flat" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => setSelectedCases(cases)}>
             Select all
           </Button>
         </div>
@@ -88,7 +80,7 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
               aria-label="Train inverse cases"
               color="success"
               isSelected={trainInverses}
-              onValueChange={checked => AlgStore.setState(prev => ({ ...prev, trainInverses: checked }))}
+              onValueChange={setTrainInverses}
             />
           </SettingRow>
           <SettingRow label="Show current moves on cube">
@@ -96,16 +88,16 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
               aria-label="Show current moves on cube"
               color="success"
               isSelected={showMoves}
-              onValueChange={checked => MoveStore.setState(prev => ({ ...prev, showMoves: checked }))}
+              onValueChange={setShowMoves}
             />
           </SettingRow>
-          <SettingRow label="Chunk size" detail="Cases per set (1–6)">
+          <SettingRow label="Chunk size" detail={`Cases per set (1–${MAX_CHUNK})`}>
             <div className="flex items-center gap-1 rounded-xl bg-content3 p-0.5">
-              <Button isIconOnly variant="light" aria-label="Decrease chunk size" className="h-10 w-11 min-w-11" isDisabled={chunkSize <= 1} onPress={() => setChunk(chunkSize - 1)}>
+              <Button isIconOnly variant="light" aria-label="Decrease chunk size" className="h-10 w-11 min-w-11" isDisabled={chunkSize <= 1} onPress={() => setChunkSize(chunkSize - 1)}>
                 <Minus className="h-5 w-5" />
               </Button>
               <span className="w-7 text-center font-mono text-[17px] font-bold" aria-live="polite">{chunkSize}</span>
-              <Button isIconOnly variant="light" aria-label="Increase chunk size" className="h-10 w-11 min-w-11" isDisabled={chunkSize >= 6} onPress={() => setChunk(chunkSize + 1)}>
+              <Button isIconOnly variant="light" aria-label="Increase chunk size" className="h-10 w-11 min-w-11" isDisabled={chunkSize >= MAX_CHUNK} onPress={() => setChunkSize(chunkSize + 1)}>
                 <Plus className="h-5 w-5" />
               </Button>
             </div>

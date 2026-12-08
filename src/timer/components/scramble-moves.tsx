@@ -1,6 +1,6 @@
 import { Chip, cn } from '@heroui/react';
 import { Check } from 'lucide-react';
-import { TimerStore } from '../logic/timer-store';
+import { scrambleHasParity, TimerStore } from '../logic/timer-store';
 import { useStore } from '@tanstack/react-store';
 import { SessionStore } from '../logic/session-store';
 
@@ -10,7 +10,7 @@ export default function ScrambleMoves() {
   const scrambleIndex = useStore(TimerStore, state => state.scrambleIdx);
 
   const solveType = useStore(SessionStore, state => state.activeSession?.type);
-  const hasParity = useStore(TimerStore, state => state.originalScramble.split(' ').filter(s => s.length === 1 || s[1] !== '2').length % 2) === 1;
+  const hasParity = useStore(TimerStore, state => scrambleHasParity(state.originalScramble));
 
   return (
     <div className="flex flex-col items-center justify-center">

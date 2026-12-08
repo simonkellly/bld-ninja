@@ -6,10 +6,6 @@ import type { ResolvedSheet } from '../model/sheet';
 import { STATUS_STYLE, entryFill } from './status-style';
 import type { SheetsPage } from './use-sheets-page';
 
-/**
- * The whole sheet at a glance, laid out like the spreadsheet: first letters
- * across the top, second letters down the side, one square per case.
- */
 export default function SheetMatrix({ page, resolved, className }: { page: SheetsPage; resolved: ResolvedSheet; className?: string }) {
   const { set, letters, first, filter, selected, showDefaults } = page;
   const targets = targetsByLetter(set, letters);

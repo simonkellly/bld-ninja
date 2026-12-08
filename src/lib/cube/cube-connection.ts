@@ -33,7 +33,6 @@ type ConnectionState = {
   macRequest: MacRequest | null;
 };
 
-/** UI state for the phone connection flow; the desktop uses `connect` directly. */
 export const ConnectionStore = new Store<ConnectionState>({
   scanning: false,
   nearby: [],
@@ -148,14 +147,12 @@ export async function connectToNearby(cube: NearbyCube) {
   return runConnect(cube.name, { device: native.deviceFromScanResult(cube.result) });
 }
 
-/** Web: opens the browser's Bluetooth chooser (Chrome on Android/desktop). */
 export async function connectWithBrowser() {
   await cancelPendingAttempt();
   if (isConnecting() || CubeStore.state.cube) return false;
   return runConnect(undefined, {});
 }
 
-/** Quietly reconnects to the last cube, e.g. on launch or when the app resumes. */
 export async function reconnectLastCube({ silent = true } = {}) {
   if (!isNative || CubeStore.state.cube || attempt || isConnecting()) return false;
   const last = getLastCube();

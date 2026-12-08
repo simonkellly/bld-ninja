@@ -23,6 +23,8 @@ export const MoveStore = new Store<{ showMoves: boolean; moves: CubeMoveEvent[] 
 
 persistStore(MoveStore, SHOW_MOVES_KEY, state => state.showMoves);
 
+export const setShowMoves = (showMoves: boolean) => MoveStore.setState((prev) => ({ ...prev, showMoves }));
+
 let kpuzzlePromise: Promise<KPuzzle> | null = null;
 function getKpuzzle(): Promise<KPuzzle> {
   if (!kpuzzlePromise) {
@@ -45,7 +47,6 @@ async function processCubeMoves(kpuzzle: KPuzzle, moves: CubeMoveEvent[]) {
   const alg = algs[currentAlgIdx];
   const retries = AlgStore.state.retries;
 
-  // Judged by what the moves do, not by the sheet's alg, so any alg for the case counts (and a case with no alg yet can be trained).
   const set = AlgStore.state.currentSet;
   const done = identifyTransformation(kpuzzle.algToTransformation(moves.map(m => m.move).join(" ")));
   if (done?.set !== set) return;
@@ -109,7 +110,6 @@ export function useAlgTrainer() {
   const chunkSize = useStore(AlgStore, state => state.chunkSize);
   const drill = useStore(AlgStore, state => state.drill);
 
-  // The sheet changes as the solver solves and picks algs, so read it afresh whenever the trainer opens.
   useEffect(() => void loadAlgs(), []);
 
   useEffect(() => {

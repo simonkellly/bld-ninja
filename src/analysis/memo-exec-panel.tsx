@@ -21,7 +21,6 @@ function Tile({ label, value, detail, surface }: { label: string; value: ReactNo
   );
 }
 
-/** "last 12 · 41.20 (−2.10s)" so a trend shows up next to the all-time figure. */
 function recentDetail(recent: SpeedSummary | null, overall: SpeedSummary, key: 'memo' | 'exec' | 'total') {
   if (!recent) return undefined;
   const delta = recent[key] - overall[key];
@@ -37,7 +36,6 @@ function Legend() {
   );
 }
 
-/** Memo then exec as one bar, with a 2px gap between the segments. */
 function SplitBar({ memo, exec, max }: { memo: number; exec: number; max: number }) {
   return (
     <span className="flex h-3 w-full gap-[2px]" aria-hidden>

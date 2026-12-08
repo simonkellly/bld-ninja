@@ -18,14 +18,16 @@ import { ShellStore, updateShell } from '../shell-store';
 import Segmented from './segmented';
 import Sheet from './sheet';
 
-function useSolveCounts() {
+function useSolveCounts(enabled: boolean) {
   return useLiveQuery(async () => {
-    const counts: Record<number, number> = {};
-    await timerDb.solves.each(solve => {
-      counts[solve.sessionId] = (counts[solve.sessionId] ?? 0) + 1;
-    });
+    if (!enabled) return undefined;
+    const counts = new Map<number, number>();
+    for (const key of await timerDb.solves.orderBy('sessionId').keys()) {
+      const id = Number(key);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
     return counts;
-  }, []);
+  }, [enabled]);
 }
 
 function SessionRow({ session, active, canDelete, count }: { session: Session; active: boolean; canDelete: boolean; count?: number }) {
@@ -133,7 +135,7 @@ export default function SessionsSheet() {
   const isOpen = useStore(ShellStore, state => state.sessionsSheetOpen);
   const sessions = useStore(SessionStore, state => state.sessions);
   const active = useStore(SessionStore, state => state.activeSession);
-  const counts = useSolveCounts();
+  const counts = useSolveCounts(isOpen);
 
   return (
     <Sheet
@@ -142,21 +144,16 @@ export default function SessionsSheet() {
       title="Sessions"
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col overflow-hidden rounded-2xl bg-content2">
-            {sessions?.map(session => (
-              <SessionRow
-                key={session.id ?? session.name}
-                session={session}
-                active={session.id === active?.id}
-                canDelete={sessions.length > 1}
-                count={session.id !== undefined ? counts?.[session.id] ?? 0 : undefined}
-              />
-            ))}
-          </div>
-          <p className="text-xs leading-snug text-default-500">
-            Archive moves a session’s solves into “&lt;mode&gt; Archive”.
-          </p>
+        <div className="flex flex-col overflow-hidden rounded-2xl bg-content2">
+          {sessions.map(session => (
+            <SessionRow
+              key={session.id ?? session.name}
+              session={session}
+              active={session.id === active?.id}
+              canDelete={sessions.length > 1}
+              count={session.id !== undefined && counts ? (counts.get(session.id) ?? 0) : undefined}
+            />
+          ))}
         </div>
         <CreateSession />
       </div>

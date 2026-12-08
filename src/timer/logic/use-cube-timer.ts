@@ -16,7 +16,6 @@ import { isFaceTurn, timerDb } from './timer-db';
 import { processNewSolve } from '../cube/solve-analysis';
 import { haptics } from '@/lib/platform';
 
-
 const TIMER_STATES = ['INACTIVE', 'HOLDING_DOWN', 'ACTIVE', 'FINISHING'] as const;
 export type TimerState = (typeof TIMER_STATES)[number];
 
@@ -130,7 +129,6 @@ export default function useCubeTimer() {
 
   const state = useRef<TimerState>('INACTIVE');
   const moves = useRef<CubeMoveEvent[]>([]);
-  // Reactive mirrors of the refs for touch UIs (the desktop reads the ref).
   const [phase, setPhase] = useState<TimerState>('INACTIVE');
   const [memoTime, setMemoTime] = useState<number | null>(null);
   const [moveCount, setMoveCount] = useState(0);
@@ -235,7 +233,6 @@ export default function useCubeTimer() {
     [stopwatch, startSolve, finishSolve, setState]
   );
 
-  /** Abandons the current attempt without saving it (Escape on desktop). */
   const cancel = useCallback(() => {
     clearTimeout(readyTimeout.current);
     stopwatch.stop();
@@ -323,7 +320,7 @@ export default function useCubeTimer() {
   }, [cube, stopwatch]);
 
   useEffect(() => {
-    newScramble();
+    if (!TimerStore.state.originalScramble) void newScramble();
   }, []);
 
   useEffect(() => () => clearTimeout(readyTimeout.current), []);
@@ -335,7 +332,6 @@ export default function useCubeTimer() {
     memoTime,
     moveCount,
     analyzing,
-    /** Touch equivalent of holding / releasing the space bar. */
     press: updateStateFromSpaceBar,
     cancel,
   };

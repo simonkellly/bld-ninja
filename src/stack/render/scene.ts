@@ -40,17 +40,12 @@ import { hexPlatformGeometry } from './props';
 import { setRim, SoftLight, softMaterial } from './soft-material';
 import { shadowTexture } from './textures';
 
-/** How far above the tower the waiting block floats. */
 const HOVER = 0.14;
 const DROP_TIME = 0.12;
-/** World units visible across the screen while playing; height follows the aspect ratio. */
 const VIEW_WIDTH = 3.3;
-/** The iso camera looks down at this elevation, so world height shrinks on screen by its cosine. */
 const CAMERA_DIR = new Vector3(1, 1.05, 1).normalize();
-/** Where the key light sits relative to the top of the tower: high and to the left. */
 const KEY_OFFSET = new Vector3(-3.5, 6, 2.2);
 const SCREEN_Y_PER_WORLD_Y = Math.cos(Math.asin(CAMERA_DIR.y));
-/** The plinth under the first floor, standing on the podium. */
 const PEDESTAL_DEPTH = BLOCK_H;
 
 type BlockView = { mesh: Mesh; material: MeshPhysicalMaterial; fp: Footprint; floor: number; from: Footprint; landAt: number; flashAt: number };
@@ -60,17 +55,12 @@ type ActiveView = { id: number; mesh: Mesh; material: MeshPhysicalMaterial; fuse
 
 export type ViewInsets = { top: number; bottom: number };
 
-/** Where the waiting block's pair tag should sit on screen, in CSS pixels. */
-export type TagAnchor = { x: number; y: number; text: string; fuse: number; ghost: boolean; wrongAge: number } | null;
+export type TagAnchor = { x: number; y: number; caseKey: string; fuse: number; ghost: boolean; wrongAge: number } | null;
 
 const LATERAL = new Vector3(1, 0, -1).normalize();
+const CAMERA_BACK = CAMERA_DIR.clone().negate();
+const UP = new Vector3(0, 1, 0);
 
-/**
- * Renders a StackRun: the tower in a crisp isometric view, standing on a
- * floating island, composited over a perspective world that falls away as
- * it climbs. Soft shadows, multisampled post-processing, a whisper of bloom
- * on light effects, and a colour grade for danger moments.
- */
 export class StackScene {
   private readonly renderer: WebGLRenderer;
   private readonly composer: EffectComposer;
@@ -120,6 +110,9 @@ export class StackScene {
   private frameTime = 1 / 60;
   private slowFor = 0;
   private readonly tmpColor = new Color();
+  private readonly tmpDir = new Vector3();
+  private readonly tmpTarget = new Vector3();
+  private readonly tmpAnchor = new Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -163,7 +156,7 @@ export class StackScene {
     this.ringTexture = makeRingTexture();
     this.scene.add(this.nearClouds.group);
 
-    // Multisampled half-float targets: post-processing would otherwise lose the renderer's antialiasing.
+    // Multisampled, or post-processing would lose the renderer's antialiasing.
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, target);
     this.composer.addPass(new RenderPass(this.backdrop.scene, this.backdrop.camera));
@@ -175,7 +168,6 @@ export class StackScene {
     this.composer.addPass(new OutputPass());
   }
 
-  /** The floating hex platform the tower stands on: a cream top over a softly lit rim. */
   private buildPodium() {
     const top = softMaterial({ light: this.light, color: '#f4e3c8', roughness: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.35, rimStrength: 0.3, gradient: 0 }, true);
     const rim = softMaterial({ light: this.light, color: '#ffab4a', roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3, rimStrength: 0.4, gradient: 0.25, gradientHeight: 0.6 }, true);
@@ -186,7 +178,6 @@ export class StackScene {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.podium.add(mesh);
-    // Soft occlusion where the tower meets the platform.
     this.contactShadow.rotation.x = -Math.PI / 2;
     this.contactShadow.position.y = -PEDESTAL_DEPTH + 0.002;
     this.contactShadow.scale.setScalar(1.28);
@@ -195,14 +186,11 @@ export class StackScene {
     this.scene.add(this.podium);
   }
 
-  // ---------------------------------------------------------------- wiring
-
   attach(run: StackRun) {
     this.run = run;
     this.rebuild();
   }
 
-  /** Space taken by overlays at the top and bottom, in CSS pixels, so the tower stays centred in what's left. */
   setInsets(insets: ViewInsets) {
     this.insets = insets;
   }
@@ -222,10 +210,6 @@ export class StackScene {
     this.composer.setSize(this.width, this.height);
   }
 
-  /**
-   * Keeps the frame rate up on slower phones: if frames run long for a couple
-   * of seconds the render resolution steps down, to no less than 1.25×.
-   */
   private adaptQuality(dt: number) {
     if (dt <= 0) return;
     this.frameTime += (dt - this.frameTime) * 0.05;
@@ -239,12 +223,10 @@ export class StackScene {
     this.grade.uniforms.uAspect.value = this.width / this.height;
   }
 
-  /** Pulls the camera back to show the whole tower, for the end of a run. */
   setOverview(on: boolean) {
     this.overview = on;
   }
 
-  /** A fresh colour sequence for the next run's tower. */
   shufflePalette() {
     this.palette.reseed();
   }
@@ -267,7 +249,6 @@ export class StackScene {
         this.removeActive();
         this.addBlock(event.block.id, event.block.fp, event.block.floor, event.block.from, event.block.landAt);
         if (event.cut) {
-          // The cut-off part keeps falling from where the block hovered.
           const out = new Vector3(event.axis === 'x' ? event.dir : 0, 0, event.axis === 'z' ? event.dir : 0);
           this.addDebris(event.cut, event.block.floor, out.multiplyScalar(0.7), HOVER);
         }
@@ -335,8 +316,6 @@ export class StackScene {
     }
   }
 
-  // ---------------------------------------------------------------- building
-
   private geometry(w: number, d: number) {
     const key = `${w.toFixed(3)}x${d.toFixed(3)}`;
     let g = this.geometries.get(key);
@@ -365,7 +344,6 @@ export class StackScene {
       },
       true,
     ) as MeshPhysicalMaterial;
-    // Milestone floors are pearl, with a soft sheen of colour across them.
     if (BlockPalette.isMilestone(floor, MILESTONE)) {
       material.iridescence = 1;
       material.iridescenceIOR = 1.35;
@@ -495,8 +473,6 @@ export class StackScene {
     r.material.dispose();
   }
 
-  // ---------------------------------------------------------------- frame
-
   render(dt: number) {
     const run = this.run;
     this.clock += dt;
@@ -514,7 +490,7 @@ export class StackScene {
     this.hemi.intensity = 1.25 - this.skyColors.night * 0.35;
     this.key.color.copy(this.skyColors.light);
     this.key.intensity = 2.0 - this.skyColors.night * 0.7;
-    this.nearClouds.update(dt, this.cam.y, LATERAL, CAMERA_DIR.clone().negate(), this.skyColors.cloud, this.skyColors.shade);
+    this.nearClouds.update(dt, this.cam.y, LATERAL, CAMERA_BACK, this.skyColors.cloud, this.skyColors.shade);
     this.grade.uniforms.uAlert.value = this.alert;
     this.grade.uniforms.uDesat.value = this.desat;
 
@@ -527,22 +503,18 @@ export class StackScene {
 
   private updateWorld(run: StackRun, dt: number) {
     const t = run.t;
-    // Placed blocks: drop in, squash on landing, flash on perfect.
-    // Blocks well below the bottom of the screen are skipped, unless the camera has pulled back.
     const cullBelow = this.overview ? -Infinity : this.cam.y - this.cam.view * 1.2;
     for (const b of this.blocks.values()) {
       const restY = b.floor * BLOCK_H + BLOCK_H / 2;
       b.mesh.visible = restY > cullBelow;
       if (!b.mesh.visible) continue;
       if (b.landAt > 0 && t < b.landAt) {
-        // Dropping from the hover height; a sliced block's kept part falls at its final footprint.
         const k = 1 - Math.max(0, (b.landAt - t) / DROP_TIME);
         b.mesh.position.set(b.fp.x, restY + HOVER * (1 - k * k), b.fp.z);
         b.mesh.scale.set(1, 1, 1);
       } else {
         b.mesh.position.set(b.fp.x, restY, b.fp.z);
         const since = b.landAt > 0 ? t - b.landAt : 9;
-        // A jelly wobble: squash on impact, then a couple of damped bounces.
         const squash = since < 0.6 ? Math.sin(since * 26) * Math.exp(-since * 7) * 0.16 : 0;
         b.mesh.scale.set(1 + squash * 0.35, 1 - squash, 1 + squash * 0.35);
       }
@@ -553,7 +525,6 @@ export class StackScene {
       } else if (b.material.emissiveIntensity !== 0) b.material.emissiveIntensity = 0;
     }
 
-    // The waiting block: hovering where the model says, its fuse burning on its face.
     const a = this.active;
     const model = run.active;
     if (a && model && model.id === a.id) {
@@ -572,7 +543,6 @@ export class StackScene {
       a.material.emissiveIntensity = wrong < 0.4 ? 0.45 * (1 - wrong / 0.4) : 0.03 + danger * 0.06;
     }
 
-    // The second-chance ghost pulses with its timer.
     const g = this.ghost;
     if (g && run.revive) {
       const top = run.top();
@@ -582,7 +552,6 @@ export class StackScene {
       g.material.opacity = 0.45 + 0.15 * Math.sin(t * 5);
     }
 
-    // Falling pieces tumble away and fade.
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i];
       d.v.y -= 6.5 * dt;
@@ -598,7 +567,6 @@ export class StackScene {
       }
     }
 
-    // Light rings expand and fade.
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
       const k = (t - r.born) / r.life;
@@ -616,21 +584,19 @@ export class StackScene {
 
   }
 
-  /** Screen position for the pair tag above the waiting block (or the second-chance ghost). */
   tagAnchor(): TagAnchor {
     const run = this.run;
     if (!run) return null;
     const view = run.phase === 'revive' ? this.ghost : run.phase === 'play' ? this.active : null;
     if (!view || (view === this.active && run.active?.id !== view.id)) return null;
-    const p = view.mesh.position.clone();
+    const p = this.tmpAnchor.copy(view.mesh.position);
     p.y += BLOCK_H / 2;
     p.project(this.camera);
     const fuse = run.phase === 'revive' && run.revive ? Math.max(0, (run.revive.deadline - run.t) / run.revive.total) : run.active ? run.fuseLeft(run.active) : 0;
-    const text = run.phase === 'revive' ? (run.revive?.pair.caseKey ?? '') : (run.active?.pair.caseKey ?? '');
-    return { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height, text, fuse, ghost: view === this.ghost, wrongAge: run.t - view.wrongAt };
+    const caseKey = run.phase === 'revive' ? (run.revive?.pair.caseKey ?? '') : (run.active?.pair.caseKey ?? '');
+    return { x: (p.x * 0.5 + 0.5) * this.width, y: (-p.y * 0.5 + 0.5) * this.height, caseKey, fuse, ghost: view === this.ghost, wrongAge: run.t - view.wrongAt };
   }
 
-  /** Camera height that puts the tower top in the middle of the space left between overlays. */
   private targetY() {
     const run = this.run;
     const topY = run ? run.topY() : 0;
@@ -642,13 +608,11 @@ export class StackScene {
   private updateCamera(dt: number) {
     const run = this.run;
     const towerH = run ? run.topY() : 0;
-    // The overview fits the whole tower into the space left between overlays.
     const free = Math.max(0.3, (this.height - this.insets.top - this.insets.bottom) / this.height);
     const playView = VIEW_WIDTH / (this.width / this.height);
     const wantView = this.overview ? Math.max(playView, (towerH * SCREEN_Y_PER_WORLD_Y + 1.6) / free) : playView;
     const overviewShift = ((this.insets.top - this.insets.bottom) / 2) * (wantView / this.height);
     const wantY = this.overview ? towerH * 0.5 + overviewShift / SCREEN_Y_PER_WORLD_Y : this.targetY();
-    // Critically damped springs: smooth follow without overshoot.
     const spring = (x: number, v: number, to: number, w: number) => {
       const f = 1 + 2 * dt * w;
       const ww = w * w;
@@ -673,15 +637,14 @@ export class StackScene {
     this.camera.top = h;
     this.camera.bottom = -h;
     this.camera.updateProjectionMatrix();
-    const dir = CAMERA_DIR.clone().applyAxisAngle(new Vector3(0, 1, 0), this.cam.orbit);
+    const dir = this.tmpDir.copy(CAMERA_DIR).applyAxisAngle(UP, this.cam.orbit);
     const sx = (Math.random() - 0.5) * this.shake * 0.05;
     const sy = (Math.random() - 0.5) * this.shake * 0.05;
-    const target = new Vector3(sx, this.cam.y + sy, -sx);
+    const target = this.tmpTarget.set(sx, this.cam.y + sy, -sx);
     this.camera.position.copy(target).addScaledVector(dir, 30);
     this.camera.lookAt(target);
     this.particles.setScale(this.height / this.cam.view);
 
-    // Keep the key light and its shadow box riding with the tower top.
     this.keyTarget.position.set(0, towerH, 0);
     this.key.position.copy(KEY_OFFSET).setY(towerH + KEY_OFFSET.y);
     const reach = this.overview ? Math.max(2.6, towerH * 0.7 + 1) : 2.6;
@@ -717,7 +680,6 @@ export class StackScene {
 
 const DARK = new Color('#1a1a2a');
 
-/** A soft glowing rounded-square outline, stretched over a footprint for perfect-drop rings. */
 function makeRingTexture() {
   const size = 256;
   const canvas = document.createElement('canvas');

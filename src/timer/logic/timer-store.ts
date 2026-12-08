@@ -9,3 +9,6 @@ export const TimerStore = new Store({
   scrambleIdx: 0,
   solutionMoves: [],
 });
+
+export const scrambleHasParity = (scramble: string) =>
+  scramble.split(' ').filter(move => move.length === 1 || move[1] !== '2').length % 2 === 1;

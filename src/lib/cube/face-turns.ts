@@ -1,11 +1,7 @@
 import { Alg, Move } from 'cubing/alg';
 
-/**
- * An alg as the outer-face turns a smart cube records: slices, wide moves and
- * rotations are rewritten as the face turns they amount to with the centres
- * held still. Two algs with the same face turns are the same execution,
- * however they were written ("M2 U M U2 M' U M2" and "R2 L2 D ..." alike).
- */
+// Slices, wide moves and rotations are rewritten as the outer-face turns a smart cube records
+// with the centres held still, so differently notated executions of one alg compare equal.
 
 type Face = 'U' | 'D' | 'F' | 'B' | 'R' | 'L';
 type Turn = { face: Face; amount: number };
@@ -14,7 +10,7 @@ const OPPOSITE: Record<Face, Face> = { U: 'D', D: 'U', F: 'B', B: 'F', R: 'L', L
 
 const FACES: readonly Face[] = ['U', 'D', 'F', 'B', 'R', 'L'];
 
-/** Faces carried round, each to the next, by turning the whole cube the way a turn of a face goes (x is R, y is U, z is F). */
+// Faces carried round, each to the next, by turning the whole cube the way that face turns.
 const CARRIED: Record<Face, readonly Face[]> = {
   U: ['F', 'L', 'B', 'R'],
   D: ['F', 'R', 'B', 'L'],
@@ -26,7 +22,7 @@ const CARRIED: Record<Face, readonly Face[]> = {
 
 const ROTATION_AXIS: Record<string, Face> = { x: 'R', y: 'U', z: 'F' };
 
-/** A slice turns its two outer faces opposite ways and the cube with it: M = R L' x'. */
+// M = R L' x'
 const SLICE: Record<string, { face: Face; sign: 1 | -1 }> = {
   M: { face: 'R', sign: -1 },
   E: { face: 'U', sign: -1 },
@@ -36,7 +32,6 @@ const SLICE: Record<string, { face: Face; sign: 1 | -1 }> = {
 const isFace = (value: string): value is Face => value in OPPOSITE;
 const quarterTurns = (amount: number) => ((amount % 4) + 4) % 4;
 
-/** Which physical face each face of the alg's own frame is, as rotations accumulate. */
 class Frame {
   private readonly physical = new Map<Face, Face>(FACES.map(f => [f, f]));
 
@@ -44,7 +39,6 @@ class Frame {
     return this.physical.get(face)!;
   }
 
-  /** Turns the cube about `face` the way a turn of that face goes. */
   rotate(face: Face, amount: number) {
     const cycle = CARRIED[face];
     for (let i = 0; i < quarterTurns(amount); i++) {
@@ -83,10 +77,8 @@ function turnsOf(move: Move, frame: Frame): Turn[] {
   throw new Error(`Cannot read move ${move.toString()}`);
 }
 
-/** Faces in axis pairs, the order a run of commuting turns is written in. */
 const axisOf = (face: Face) => FACES.indexOf(face) >> 1;
 
-/** Merges neighbouring turns that share an axis, since those commute: "R L' R" is "R2 L'". */
 function mergeAxes(turns: readonly Turn[]): Turn[] {
   const merged: Turn[] = [];
   let run = new Map<Face, number>();
@@ -111,7 +103,6 @@ function mergeAxes(turns: readonly Turn[]): Turn[] {
 
 const SUFFIX = ['', '', '2', "'"];
 
-/** The alg's face turns, centres fixed, written canonically. Throws on notation it cannot read. */
 export function faceTurns(alg: string): string {
   const frame = new Frame();
   const turns: Turn[] = [];
@@ -119,7 +110,7 @@ export function faceTurns(alg: string): string {
     const move = node.as(Move);
     if (move) turns.push(...turnsOf(move, frame));
   }
-  // A run that cancels out can bring two runs on one axis together, so merge until nothing changes.
+  // A run that cancels out can bring two runs on one axis together.
   let merged = mergeAxes(turns);
   for (let shorter = mergeAxes(merged); shorter.length < merged.length; shorter = mergeAxes(merged)) merged = shorter;
   return merged

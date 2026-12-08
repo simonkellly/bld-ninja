@@ -11,7 +11,7 @@ const TIME_COLORS: [maxSeconds: number, className: string][] = [
   [1.0, 'text-green-950 dark:text-green-100'],
   [1.1, 'text-orange-950 dark:text-orange-200'],
   [1.2, 'text-orange-900 dark:text-orange-300'],
-  [1.5, 'text-red-600 dark:text-red-600'],
+  [1.5, 'text-red-600'],
 ];
 
 function getTimeColor(seconds: number) {

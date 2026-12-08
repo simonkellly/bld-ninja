@@ -3,7 +3,6 @@ import { timerDb, type Session } from './timer-db';
 
 interface SessionStore {
   sessions: Session[];
-  /** Undefined until `setup` has loaded the sessions. */
   activeSession: Session | undefined;
 }
 
@@ -11,7 +10,6 @@ export const SessionStore = new Store<SessionStore>({ sessions: [], activeSessio
 
 export const isArchiveSession = (session: Session) => session.name.includes('Archive');
 
-/** Archive sessions are created by archiving, so other names may not mention it. */
 export const isReservedSessionName = (name: string) => name.trim().toLowerCase().includes('archive');
 
 const mostRecentlyUsed = (sessions: Session[]) =>
@@ -19,7 +17,6 @@ const mostRecentlyUsed = (sessions: Session[]) =>
 
 let pendingSetup: Promise<void> | undefined;
 
-/** Loads sessions, creating the default one on first launch. Concurrent callers share one run. */
 export function setup() {
   pendingSetup ??= loadSessions().finally(() => {
     pendingSetup = undefined;
@@ -58,7 +55,6 @@ export function setActiveSession(session: Session) {
 
 export async function createSession(session: Session) {
   session.lastUsed = Date.now();
-  // Solves recorded straight away need the new session's id.
   session.id = await timerDb.sessions.add(session);
   SessionStore.setState(state => ({
     ...state,
