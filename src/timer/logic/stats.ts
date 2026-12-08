@@ -1,6 +1,6 @@
 import type { Solve } from "./timer-db";
 
-const PLUS_TWO_MS = 2000;
+export const PLUS_TWO_MS = 2000;
 
 export type StatValue = number | 'DNF' | null;
 

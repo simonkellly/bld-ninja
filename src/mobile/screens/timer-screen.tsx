@@ -1,7 +1,7 @@
 import { cn, Spinner } from '@heroui/react';
 import { Link } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { Check, Eye, EyeOff } from 'lucide-react';
+import { Check, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from 'react';
 import { TimerRenderer, type Timer as PrecisionTimer } from 'react-use-precision-timer';
 import BTCubeDisplay from '@/components/shared/bt-cube-display';
@@ -10,7 +10,7 @@ import { CubeStore } from '@/lib/cube/smart-cube';
 import { holdScreenAwake } from '@/lib/platform';
 import { ResultsStore } from '@/timer/logic/result-store';
 import { SessionStore } from '@/timer/logic/session-store';
-import { computeSessionStats, formatStat, formatTime, getListTime } from '@/timer/logic/stats';
+import { computeSessionStats, formatStat, formatTime, getListTime, PLUS_TWO_MS } from '@/timer/logic/stats';
 import { TimerStore } from '@/timer/logic/timer-store';
 import useCubeTimer, { HOLD_DOWN_TIME } from '@/timer/logic/use-cube-timer';
 import { CubePill, SessionPill } from '../components/pills';
@@ -48,19 +48,18 @@ function ScrambleView() {
         <div className="flex h-[38px] items-center gap-2 text-sm text-default-500"><Spinner size="sm" /> Generating scramble…</div>
       )}
       {done ? (
-        <div className="flex h-[84px] items-center justify-center gap-2 text-lg font-semibold text-primary">
-          <Check className="h-7 w-7" strokeWidth={3} /> Scrambled — hold to start
+        <div className="flex h-[84px] items-center justify-center text-primary" aria-label="Scrambled">
+          <Check className="h-8 w-8" strokeWidth={3} />
         </div>
       ) : (
-        <div className="flex flex-wrap gap-1.5 font-mono text-[19px] font-bold">
+        <div className="flex flex-wrap justify-center gap-x-0.5 gap-y-1 font-mono text-[22px] font-bold">
           {moves.map((move, i) => (
             <span
               key={`${scramble}-${i}`}
               className={cn(
-                'flex h-[38px] min-w-[42px] items-center justify-center rounded-[10px] px-1.5',
+                'min-w-[2.6ch] rounded-lg px-1 py-0.5 text-center',
                 i < scrambleIdx && 'text-primary',
                 i === scrambleIdx && 'bg-primary text-primary-foreground',
-                i > scrambleIdx && 'bg-content1',
                 i > scrambleIdx && move.includes('w') && 'text-secondary',
               )}
             >
@@ -73,13 +72,13 @@ function ScrambleView() {
   );
 }
 
-function PeekTile({ label, hidden, onToggle, children, hint }: { label: string; hidden: boolean; onToggle: () => void; children: ReactNode; hint: string }) {
+function PeekTile({ label, hidden, onToggle, children, hint }: { label: string; hidden: boolean; onToggle: () => void; children: ReactNode; hint?: string }) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={!hidden}
-      aria-label={`${label}. ${hidden ? hint : 'Tap to hide'}`}
+      aria-label={`${label}. ${hidden ? 'Show' : 'Hide'}`}
       className="relative flex h-[clamp(112px,18dvh,148px)] items-center justify-center overflow-hidden rounded-[20px] bg-content1"
     >
       <span className="absolute left-3 top-2.5 z-10 text-xs font-semibold text-default-500">{label}</span>
@@ -113,7 +112,7 @@ function PeekTiles() {
   return (
     <div className="grid grid-cols-2 gap-3 px-4">
       {cube ? (
-        <PeekTile label="Live cube" hidden={nearEnd && !showCube} onToggle={() => setShowCube(v => !v)} hint="Hidden near the end · tap to peek">
+        <PeekTile label="Live cube" hidden={nearEnd && !showCube} onToggle={() => setShowCube(v => !v)} hint="Hidden near the end">
           <BTCubeDisplay className="h-full w-full" />
         </PeekTile>
       ) : (
@@ -126,7 +125,7 @@ function PeekTiles() {
           <span className="px-3 text-center text-xs font-normal text-default-500">Scramble tracking and solve analysis need a smart cube</span>
         </button>
       )}
-      <PeekTile label="Target state" hidden={!showTarget} onToggle={() => setShowTarget(v => !v)} hint="Tap to peek">
+      <PeekTile label="Target state" hidden={!showTarget} onToggle={() => setShowTarget(v => !v)}>
         {showTarget && <DrawScramble className="h-full w-full p-1" scramble={scramble} />}
       </PeekTile>
     </div>
@@ -177,8 +176,50 @@ function LastSolve({ analyzing, onOpen }: { analyzing: boolean; onOpen: (selecti
   );
 }
 
+/**
+ * The solve the big time is showing: why it failed, if it did, and its memo.
+ * Tapping opens the solve once it's saved.
+ */
+function ResultChip({ reason, dnf, plusTwo, memo, onOpen }: { reason?: string; dnf: boolean; plusTwo: boolean; memo: number | null; onOpen?: () => void }) {
+  const penalty = dnf ? 'DNF, ' : plusTwo ? 'Plus 2, ' : '';
+  const label = [reason && `${penalty}${reason}`, memo !== null && `Memo ${formatTime(memo)}`].filter(Boolean).join(', ');
+  return (
+    <button
+      type="button"
+      onPointerDown={event => event.stopPropagation()}
+      onClick={onOpen}
+      aria-disabled={!onOpen}
+      aria-label={onOpen ? `${label}. Open solve` : label}
+      className="flex h-9 items-center gap-2 rounded-full bg-content1 pl-3.5 pr-2.5 text-sm font-semibold"
+    >
+      {reason && <span className={dnf ? 'text-danger' : 'text-warning-600'}>{reason}</span>}
+      {reason && memo !== null && <span className="text-default-400" aria-hidden="true">·</span>}
+      {memo !== null && (
+        <span className="flex items-center gap-1.5">
+          <span className="text-default-500">Memo</span>
+          <span className="font-mono">{formatTime(memo)}</span>
+        </span>
+      )}
+      {onOpen ? <ChevronRight className="h-4 w-4 text-default-400" aria-hidden="true" /> : <Spinner size="sm" color="default" className="scale-75" />}
+    </button>
+  );
+}
+
 function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolve: (selection: SolveSelection) => void }) {
-  const { press, cancel, phase, analyzing } = cubeTimer;
+  const { press, cancel, phase, analyzing, memoTime } = cubeTimer;
+  const last = useStore(ResultsStore, state => state.results.at(-1));
+  const lastIndex = useStore(ResultsStore, state => state.results.length - 1);
+
+  // The time left on the pad after a solve; zero after a discard or on a fresh load.
+  const shown = phase === 'INACTIVE' ? cubeTimer.stopwatch.getElapsedRunningTime() : 0;
+  const saved = !analyzing && shown > 0 && last?.id !== undefined && Math.abs(last.solveTime - shown) < 50 ? last : null;
+  const memo = shown > 0 ? memoTime : null;
+  const reason = saved?.analysis?.dnfReason;
+  const dnf = saved?.solveState === 'DNF';
+  const plusTwo = saved?.solveState === 'PLUS_TWO';
+  const showResult = (analyzing || saved !== null) && (memo !== null || reason !== undefined);
+  const savedId = saved?.id;
+  const openSaved = savedId !== undefined ? () => onOpenSolve({ id: savedId, index: lastIndex }) : undefined;
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -197,13 +238,11 @@ function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolv
     const ready = holding && running >= HOLD_DOWN_TIME;
     const time = holding ? 0 : running;
     return (
-      <span className="flex flex-col items-center gap-3">
-        <span className={cn(timeFont, 'text-[clamp(64px,22vw,108px)]', holding && (ready ? 'text-success' : 'text-warning'))}>
-          {formatTime(time)}
-        </span>
-        <span className="text-[15px] text-default-500">
-          {holding ? (ready ? 'Release to start memo' : 'Keep holding…') : 'Hold anywhere to start memo'}
-        </span>
+      <span className={cn(timeFont, 'text-[clamp(64px,22vw,108px)]', holding ? (ready ? 'text-success' : 'text-warning') : dnf ? 'text-danger' : plusTwo && 'text-warning')}>
+        {/* A +2 shows the time that counts, as the solves list does. */}
+        {!holding && plusTwo ? (
+          <>{formatTime(time + PLUS_TWO_MS)}<span className="text-[0.5em]">+</span></>
+        ) : formatTime(time)}
       </span>
     );
   };
@@ -220,8 +259,12 @@ function TimerPad({ cubeTimer, onOpenSolve }: { cubeTimer: CubeTimer; onOpenSolv
     >
       <TimerRenderer timer={cubeTimer.stopwatch} renderRate={phase === 'INACTIVE' ? 4 : 30} render={render} />
       {/* Keep the chip's space while holding so the time doesn't jump. */}
-      <div className={cn(phase !== 'INACTIVE' && 'invisible')}>
-        <LastSolve analyzing={analyzing} onOpen={onOpenSolve} />
+      <div className={cn('flex h-9 items-center', phase !== 'INACTIVE' && 'invisible')}>
+        {showResult ? (
+          <ResultChip reason={reason} dnf={dnf} plusTwo={plusTwo} memo={memo} onOpen={openSaved} />
+        ) : (
+          <LastSolve analyzing={analyzing} onOpen={onOpenSolve} />
+        )}
       </div>
     </div>
   );
@@ -235,15 +278,14 @@ function SolvingOverlay({ cubeTimer }: { cubeTimer: CubeTimer }) {
     return (
       <span className="flex flex-col items-center gap-[18px]">
         <span className={cn(timeFont, 'text-[clamp(72px,24vw,116px)]')}>{formatTime(elapsed)}</span>
-        <span className="flex gap-2.5 font-mono text-[15px] font-semibold">
+        {/* The split appears on the first turn; its row is kept so the time doesn't move. */}
+        <span className={cn('flex gap-2.5 font-mono text-[15px] font-semibold', memoTime === null && 'invisible')}>
           <span className="rounded-[10px] border border-default-200 bg-content1 px-2.5 py-1.5 text-default-500">
-            memo <span className="text-foreground">{formatTime(memoTime ?? elapsed)}</span>
+            Memo <span className="text-foreground">{formatTime(memoTime ?? 0)}</span>
           </span>
-          {memoTime !== null && (
-            <span className="rounded-[10px] border border-default-200 bg-content1 px-2.5 py-1.5 text-default-500">
-              exec <span className="text-foreground">{formatTime(elapsed - memoTime)}</span>
-            </span>
-          )}
+          <span className="rounded-[10px] border border-default-200 bg-content1 px-2.5 py-1.5 text-default-500">
+            Exec <span className="text-foreground">{formatTime(elapsed - (memoTime ?? 0))}</span>
+          </span>
         </span>
       </span>
     );
@@ -277,10 +319,6 @@ function SolvingOverlay({ cubeTimer }: { cubeTimer: CubeTimer }) {
         </button>
       </div>
       <TimerRenderer timer={cubeTimer.stopwatch} renderRate={30} render={render} />
-      <div className="absolute inset-x-0 bottom-[max(env(safe-area-inset-bottom),24px)] flex flex-col items-center gap-2.5 pb-8">
-        <span className="text-[17px] font-semibold">Tap anywhere to stop</span>
-        <span className="text-[13px] text-default-500">Screen stays awake while timing</span>
-      </div>
     </div>
   );
 }

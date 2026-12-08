@@ -19,6 +19,9 @@ const INITIAL: StackHud = { phase: 'idle', height: 0, streak: 0, countdown: null
 
 export const StackHudStore = new Store<StackHud>(INITIAL);
 
+/** Phases where the upcoming pair is shown; a miss and its revive keep it, since the climb resumes with it. */
+const SHOWS_NEXT = new Set<StackPhase>(['countdown', 'play', 'falling', 'revive']);
+
 let signature = '';
 let wrong: StackHud['wrong'] = null;
 let wrongUntil = 0;
@@ -40,7 +43,7 @@ export function publishHud(run: StackRun) {
     height: run.height,
     streak: run.streak,
     countdown: run.phase === 'countdown' ? Math.max(1, Math.ceil(run.countdownLeft() / 0.8)) : null,
-    next: run.phase === 'play' || run.phase === 'countdown' ? (run.next?.caseKey ?? null) : null,
+    next: SHOWS_NEXT.has(run.phase) ? (run.next?.caseKey ?? null) : null,
     tapMode: run.tapMode,
     wrong: wrong && run.t < wrongUntil ? wrong : null,
     reviving: run.phase === 'revive',
