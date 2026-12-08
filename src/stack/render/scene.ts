@@ -33,7 +33,8 @@ import { Backdrop } from './backdrop';
 import { FuseFace } from './fuse-face';
 import { createGradePass } from './grade-pass';
 import { NearClouds } from './near-clouds';
-import { blockColor, newSky, skyAt, START_HUES } from './palette';
+import { MILESTONE } from '../model/pacing';
+import { BlockPalette, newSky, skyAt } from './palette';
 import { Particles } from './particles';
 import { hexPlatformGeometry } from './props';
 import { setRim, SoftLight, softMaterial } from './soft-material';
@@ -98,7 +99,7 @@ export class StackScene {
   private readonly nearClouds = new NearClouds(this.light);
 
   private run: StackRun | null = null;
-  private startHue = START_HUES[0];
+  private readonly palette = new BlockPalette();
   private blocks = new Map<number, BlockView>();
   private active: ActiveView | null = null;
   private ghost: ActiveView | null = null;
@@ -243,9 +244,13 @@ export class StackScene {
     this.overview = on;
   }
 
-  /** A fresh hue for the next run's tower. */
+  /** A fresh colour sequence for the next run's tower. */
   shufflePalette() {
-    this.startHue = START_HUES[Math.floor(Math.random() * START_HUES.length)];
+    this.palette.reseed();
+  }
+
+  private blockColor(floor: number, out = new Color()) {
+    return this.palette.color(floor, MILESTONE, out);
   }
 
   handle(event: StackEvent) {
@@ -272,7 +277,7 @@ export class StackScene {
         const view = this.blocks.get(event.block.id);
         const y = (event.block.floor + 1) * BLOCK_H;
         const fp = event.block.fp;
-        const color = blockColor(this.startHue, event.block.floor, new Color());
+        const color = this.blockColor(event.block.floor);
         if (event.tier === 'PERFECT') {
           if (view) view.flashAt = this.run!.t;
           const warm = Math.min(1, event.streak / 8);
@@ -316,7 +321,7 @@ export class StackScene {
         const top = run.top();
         const y = run.topY();
         for (let i = 0; i < 3; i++) this.addRing(top, y - i * BLOCK_H * 2, new Color('#ffffff'), 0.5, 2.2 + i * 0.3);
-        this.particles.burst(top.x, y + 0.2, top.z, { count: 80, color: blockColor(this.startHue, run.height + 6, new Color()).offsetHSL(0, 0, 0.15), speed: 2.4, up: 1.8, size: 0.08, life: 1.6, gravity: 1.2, spread: 0.6 });
+        this.particles.burst(top.x, y + 0.2, top.z, { count: 80, color: this.blockColor(run.height - 1), speed: 2.4, up: 1.8, size: 0.08, life: 1.6, gravity: 1.2, spread: 0.6 });
         break;
       }
       case 'record': {
@@ -345,7 +350,7 @@ export class StackScene {
   private material(floor: number) {
     const material = softMaterial(
       {
-        color: blockColor(this.startHue, floor, new Color()),
+        color: this.blockColor(floor),
         roughness: 0.45,
         metalness: 0,
         clearcoat: 0.55,
@@ -360,6 +365,13 @@ export class StackScene {
       },
       true,
     ) as MeshPhysicalMaterial;
+    // Milestone floors are pearl, with a soft sheen of colour across them.
+    if (BlockPalette.isMilestone(floor, MILESTONE)) {
+      material.iridescence = 1;
+      material.iridescenceIOR = 1.35;
+      material.iridescenceThicknessRange = [180, 420];
+      material.clearcoat = 0.8;
+    }
     setRim(material, this.skyColors.light);
     return material;
   }
@@ -375,7 +387,7 @@ export class StackScene {
     this.rings = [];
     this.particles.clear();
     const run = this.run;
-    this.pedestalMaterial.color.copy(blockColor(this.startHue, -1, this.tmpColor)).multiplyScalar(0.82);
+    this.pedestalMaterial.color.copy(this.blockColor(-1, this.tmpColor)).multiplyScalar(0.82);
     if (!run) return;
     for (const b of run.tower) this.addBlock(b.id, b.fp, b.floor, b.fp, -1);
     if (run.active) this.spawnActive(run.active.id, run.active.floor);

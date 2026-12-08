@@ -161,3 +161,20 @@ test("tap mode drops on a tap and records no trainer attempts", async () => {
   expect(run.height).toBe(1);
   expect(attempts).toHaveLength(0);
 });
+
+test("the block palette never repeats either of the two floors below, and pearls every milestone", async () => {
+  const { BlockPalette } = await import("../src/stack/render/palette");
+  const palette = new BlockPalette(0.42);
+  const colors = Array.from({ length: 200 }, (_, i) => palette.color(i - 1, 10).getHexString());
+  for (let i = 2; i < colors.length; i++) {
+    if (BlockPalette.isMilestone(i - 1, 10) || BlockPalette.isMilestone(i - 2, 10) || BlockPalette.isMilestone(i - 3, 10)) continue;
+    expect(colors[i]).not.toBe(colors[i - 1]);
+    expect(colors[i]).not.toBe(colors[i - 2]);
+  }
+  expect(palette.color(9, 10).getHexString()).toBe(palette.color(19, 10).getHexString());
+  expect(palette.color(5, 10).getHexString()).toBe(colors[6]);
+  const counts = new Map<string, number>();
+  for (const c of colors) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const candy = [...counts.entries()].filter(([c]) => c !== palette.color(9, 10).getHexString()).map(([, n]) => n);
+  expect(Math.max(...candy) - Math.min(...candy)).toBeLessThanOrEqual(6);
+});

@@ -1,17 +1,59 @@
 import { Color } from 'three';
 
 /**
- * The tower's colour climbs through the hue wheel a few degrees a floor, so
- * every run paints its own gradient.
+ * The tower is painted from a small set of candy colours, equally bright so
+ * none jumps out. Each floor draws a colour that differs from the two below
+ * it, from a shuffled bag so every colour comes round evenly, and every
+ * milestone floor is pearl.
  */
-export const START_HUES = [330, 195, 28, 265, 160];
-const HUE_STEP = 5;
+const CANDY = ['#ff6fae', '#ff8a66', '#ffc93c', '#5bd99c', '#4dbdff', '#a68bff', '#ff9f43'];
+const PEARL = '#fff3f6';
 
-/** Bright but soft, like painted plastic, with a lightness ripple so neighbouring floors stay distinct. */
-export function blockColor(startHue: number, floor: number, out = new Color()) {
-  const hue = (((startHue + floor * HUE_STEP) % 360) + 360) % 360;
-  const light = 0.63 + Math.sin(floor * 0.9) * 0.03;
-  return out.setHSL(hue / 360, 0.78, light, 'srgb');
+export class BlockPalette {
+  private readonly order: number[] = [];
+  private bag: number[] = [];
+  private seed = 1;
+
+  constructor(seed = Math.random()) {
+    this.reseed(seed);
+  }
+
+  /** Starts a new sequence: each run gets its own. */
+  reseed(seed = Math.random()) {
+    this.seed = Math.floor(seed * 2 ** 31) || 1;
+    this.order.length = 0;
+    this.bag = [];
+  }
+
+  /** Whether a floor is a milestone floor (every `milestone`th height). */
+  static isMilestone(floor: number, milestone: number) {
+    return floor >= 0 && (floor + 1) % milestone === 0;
+  }
+
+  /** The colour of a floor; floor -1 is the plinth under the tower. */
+  color(floor: number, milestone: number, out = new Color()) {
+    if (BlockPalette.isMilestone(floor, milestone)) return out.set(PEARL);
+    const index = floor + 1;
+    while (this.order.length <= index) this.order.push(this.draw());
+    return out.set(CANDY[this.order[index]]);
+  }
+
+  private draw() {
+    const recent = this.order.slice(-2);
+    if (this.bag.length < 3) this.bag.push(...this.shuffled());
+    const pick = this.bag.findIndex(c => !recent.includes(c));
+    return this.bag.splice(Math.max(0, pick), 1)[0];
+  }
+
+  private shuffled() {
+    const colors = CANDY.map((_, i) => i);
+    for (let i = colors.length - 1; i > 0; i--) {
+      this.seed = (Math.imul(this.seed, 48271) >>> 0) % 2147483647;
+      const j = this.seed % (i + 1);
+      [colors[i], colors[j]] = [colors[j], colors[i]];
+    }
+    return colors;
+  }
 }
 
 /**
