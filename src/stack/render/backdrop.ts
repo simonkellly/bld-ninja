@@ -19,6 +19,7 @@ import {
   MeshBasicMaterial,
   type BufferGeometry,
 } from 'three';
+import { BLOCK_H } from '../model/geometry';
 import type { Sky } from './palette';
 import { createGround, groundHeight, isClear, pathDistance, pondDistance } from './ground';
 import { balloonBasket, balloonEnvelope, cloudGeometry, hexGeometry, hillGeometry, seeded, treeGeometry } from './props';
@@ -44,6 +45,11 @@ const BALLOON_STRIPES: [string, string, string][] = [
   ['#ffb35c', '#b48cff', '#ffffff'],
 ];
 
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 type Drifter = { object: Mesh; base: Vector3; phase: number; speed: number; bob: number };
 type Cloud = { shape: number; index: number; base: Vector3; scale: number; yaw: number; phase: number; speed: number };
 
@@ -55,7 +61,8 @@ const UP = new Vector3(0, 1, 0);
  * sky dome with the faint triangle lattice of a show arena, striped pastel
  * hills with icing caps, a patchwork meadow of candy trees, soft 3D clouds,
  * hot-air balloons and floating hex platforms. The camera rises (more slowly
- * than the tower) so the world sinks away beneath you as you climb.
+ * than the tower) and lifts its gaze, so the world sinks away beneath you
+ * and the sky opens up as you climb.
  */
 export class Backdrop {
   readonly scene = new Scene();
@@ -326,12 +333,15 @@ export class Backdrop {
    * @param orbit the tower camera's orbit, so the world turns with it in the overview.
    */
   update(dt: number, time: number, climb: number, orbit: number, sky: Sky) {
-    const height = 12 + climb * 4;
+    // Near the ground the world is seen from above, close to the tower's own
+    // angle, so the platform sits in the meadow; climbing lifts the view to
+    // the horizon and the sky you are rising into.
+    const lift = smoothstep(4, 40, climb / BLOCK_H);
+    const height = 22 + climb * 4;
     const yaw = Math.PI * 0.25 + orbit;
     const look = new Vector3(-Math.cos(yaw), 0, -Math.sin(yaw));
     this.camera.position.set(0, height, 0);
-    // Tip down a little as the world falls away, so the hills stay in view.
-    const pitch = -0.05 - Math.min(0.3, climb * 0.01);
+    const pitch = -0.32 + 0.27 * lift;
     this.camera.lookAt(this.camera.position.clone().add(look.multiplyScalar(Math.cos(pitch))).add(new Vector3(0, Math.sin(pitch), 0)));
     this.dome.position.copy(this.camera.position);
     this.light.update(this.camera, this.fill.copy(sky.mid).lerp(sky.shade, 0.35));
