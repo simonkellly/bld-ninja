@@ -27,11 +27,13 @@ export type AttemptRecord = {
   /** Failed tries at this case before it was done: retries, wrong comms, misses. */
   retries: number;
   time: number;
+  /** When the Stack run this attempt belongs to started, so the run can be reviewed (or deleted) as one session. */
+  run?: number;
 };
 
 /** Saves a successful execution to the trainer's history. */
-export function recordAttempt({ set, caseKey, firstCase, retries, time }: AttemptRecord) {
-  return algDb.algAttempts.add({ set, case: caseKey, firstCase, retries, timestamp: Date.now(), time });
+export function recordAttempt({ set, caseKey, firstCase, retries, time, run }: AttemptRecord) {
+  return algDb.algAttempts.add({ set, case: caseKey, firstCase, retries, timestamp: Date.now(), time, ...(run ? { run } : {}) });
 }
 
 /** Logs that the inverse of a case was done instead of the case. */

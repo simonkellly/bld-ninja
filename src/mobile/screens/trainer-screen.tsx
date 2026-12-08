@@ -1,11 +1,10 @@
 import { Button, cn, Skeleton } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { ArrowRight, Layers, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowRight, Layers, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { DrawLiveMoves } from '@/algs/components/live-cube-display';
-import { algDb } from '@/algs/logic/alg-db';
 import { SPEED_CATEGORIES, type SpeedRange } from '@/algs/logic/alg-stats';
 import { AlgStore, nextAlgs, setCurrentSet, trainSlowCases } from '@/algs/logic/alg-store';
 import { ALG_SETS, type AlgSet } from '@/algs/logic/algs';
@@ -14,8 +13,8 @@ import { MoveStore, retryAlg, useAlgTrainer } from '@/algs/logic/use-alg-trainer
 import BTCubeDisplay from '@/components/shared/bt-cube-display';
 import { CubeStore } from '@/lib/cube/smart-cube';
 import { haptics, holdScreenAwake } from '@/lib/platform';
+import ResultsSheet, { AttemptTime } from '../components/results-sheet';
 import Segmented from '../components/segmented';
-import Sheet from '../components/sheet';
 import TrainerSetupSheet from '../components/trainer-setup-sheet';
 import { openCubeSheet } from '../shell-store';
 
@@ -26,18 +25,6 @@ const SPEED_COLORS = [
   'hsl(var(--heroui-success-800))',
   'hsl(var(--heroui-default-300))',
 ];
-
-function timeColor(seconds: number) {
-  if (seconds < 0.7) return 'text-success';
-  if (seconds < 1.0) return 'text-success-300 dark:text-success-200';
-  if (seconds < 1.3) return 'text-warning-600';
-  return 'text-danger';
-}
-
-function AttemptTime({ ms, className }: { ms: number; className?: string }) {
-  const seconds = ms / 1000;
-  return <span className={cn(className, timeColor(seconds))}>{seconds.toFixed(2)}s</span>;
-}
 
 function CurrentCases() {
   const currentAlgs = useStore(AlgStore, state => state.currentAlgs);
@@ -122,33 +109,6 @@ function RecentTile({ onOpen }: { onOpen: () => void }) {
         ))}
       </span>
     </button>
-  );
-}
-
-function ResultsSheet({ isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (open: boolean) => void }) {
-  const attempts = useSetAttempts();
-  const currentSet = useStore(AlgStore, state => state.currentSet);
-  const shown = attempts?.slice(-20).reverse() ?? [];
-  return (
-    <Sheet
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      title="Results"
-      subtitle={attempts?.length ? `${currentSet} · showing ${shown.length} of ${attempts.length}` : currentSet}
-    >
-      <div className="flex flex-col overflow-hidden rounded-2xl bg-content2">
-        {shown.length === 0 && <p className="p-4 text-sm text-default-500">No results yet</p>}
-        {shown.map(result => (
-          <div key={result.id} className="flex items-center gap-3 border-b border-divider py-1 pl-3.5 pr-1.5 last:border-b-0">
-            <span className="flex-1 font-mono text-base font-semibold">{result.case}</span>
-            <AttemptTime ms={result.time} className="font-mono text-base font-semibold" />
-            <Button isIconOnly variant="light" aria-label={`Delete ${result.case} result`} className="h-11 w-11 min-w-11" onPress={() => void algDb.algAttempts.delete(result.id!)}>
-              <Trash2 className="h-[18px] w-[18px] text-danger" />
-            </Button>
-          </div>
-        ))}
-      </div>
-    </Sheet>
   );
 }
 

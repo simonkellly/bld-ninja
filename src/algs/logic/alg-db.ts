@@ -8,6 +8,8 @@ interface AlgAttempt {
   retries: number;
   timestamp: number;
   time: number;
+  /** Set when the attempt came from a Stack run: when that run started. */
+  run?: number;
 }
 
 interface InversePerformed {
