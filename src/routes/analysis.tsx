@@ -10,6 +10,7 @@ import { useAlgLookup } from '@/algs/logic/use-alg-lookup';
 import { analyseAlgSet, dnfAlgIssues, dnfReasonCounts, overviewStats, type SetAnalysis } from '@/analysis/compute';
 import { layoutSwitch } from '@/lib/layout-switch';
 import InsightsScreen from '@/mobile/screens/insights-screen';
+import MemoExecPanel from '@/analysis/memo-exec-panel';
 
 export const Route = createFileRoute('/analysis')({
   component: layoutSwitch(InsightsScreen, DesktopAnalysis),
@@ -214,6 +215,20 @@ function DesktopAnalysis() {
                   <p>No DNF algorithm issues found</p>
                 </div>
               )}
+            </CardBody>
+          </Card>
+        </Tab>
+
+        <Tab key="memo-exec" title="Memo & Exec">
+          <Card>
+            <CardHeader>
+              <div>
+                <h2 className="text-2xl font-bold">Memo & Exec Speed</h2>
+                <p className="text-default-500">How your time splits between memorising and solving, and how it grows with alg count</p>
+              </div>
+            </CardHeader>
+            <CardBody>
+              <MemoExecPanel solves={solves} surface="bg-default-100" />
             </CardBody>
           </Card>
         </Tab>

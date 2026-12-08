@@ -9,13 +9,14 @@ import { analyseAlgSet, dnfAlgIssues, dnfReasonCounts, overviewStats, type SetAn
 import DrawScramble from '@/components/shared/draw-scramble';
 import { useReanalyseAll } from '@/timer/logic/solve-actions';
 import { timerDb } from '@/timer/logic/timer-db';
+import MemoExecPanel from '@/analysis/memo-exec-panel';
 import Segmented from '../components/segmented';
 
-type Section = 'dnf' | 'edges' | 'corners';
+type Section = 'dnf' | 'speed' | 'edges' | 'corners';
 type Metric = 'slowest' | 'retries' | 'inverses';
 const METRIC_ORDER: readonly Metric[] = ['slowest', 'retries', 'inverses'];
 
-const SET_FOR_SECTION: Record<Exclude<Section, 'dnf'>, AlgSet> = {
+const SET_FOR_SECTION: Record<Exclude<Section, 'dnf' | 'speed'>, AlgSet> = {
   edges: 'UF Edges',
   corners: 'UFR Corners',
 };
@@ -118,7 +119,7 @@ export default function InsightsScreen() {
   const overview = overviewStats(solves, algAttempts, inversePerformed);
   const dnfIssues = useMemo(() => dnfAlgIssues(solves), [solves]);
   const reasons = useMemo(() => dnfReasonCounts(solves), [solves]);
-  const set = section === 'dnf' ? null : SET_FOR_SECTION[section];
+  const set = section === 'dnf' || section === 'speed' ? null : SET_FOR_SECTION[section];
   const setAnalysis = useMemo(
     () => (set && algAttempts ? analyseAlgSet(set, algAttempts, inversePerformed) : null),
     [set, algAttempts, inversePerformed]
@@ -165,9 +166,9 @@ export default function InsightsScreen() {
         className="mx-4 mt-4"
         value={section}
         onChange={setSection}
-        options={[{ value: 'dnf', label: 'DNFs' }, { value: 'edges', label: 'Edges' }, { value: 'corners', label: 'Corners' }]}
+        options={[{ value: 'dnf', label: 'DNFs' }, { value: 'speed', label: 'Speed' }, { value: 'edges', label: 'Edges' }, { value: 'corners', label: 'Corners' }]}
       />
-      {section !== 'dnf' && (
+      {set && (
         <div className="flex gap-2 px-4 pt-2.5" role="group" aria-label="Metric">
           {METRIC_ORDER.map(value => (
             <button
@@ -199,10 +200,14 @@ export default function InsightsScreen() {
         </section>
       )}
       {section === 'dnf' && <ReanalyseButton />}
+      {section === 'speed' ? (
+        <div className="px-4 pt-3"><MemoExecPanel solves={solves} /></div>
+      ) : <>
       <p className="px-4 pt-3 text-xs text-default-500">
         {section === 'dnf' ? 'Algorithms that caused One Move, Inverse or Bad Execution DNFs. Tap one to see its case.' : 'Tap a case to see it on the cube.'}
       </p>
       <div className="flex flex-col gap-2 px-4 pt-2">{list}</div>
+      </>}
     </div>
   );
 }
