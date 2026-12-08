@@ -11,6 +11,8 @@ const safeBottom = 'max(env(safe-area-inset-bottom), 16px)';
 const INK = 'text-[#18205b]';
 const secs = (ms: number) => (ms / 1000).toFixed(2);
 
+export type PoolName = { set: string; scope: string | null; count: number };
+
 function IconButton({ label, onPress, children, className }: { label: string; onPress: () => void; children: ReactNode; className?: string }) {
   return (
     <button type="button" aria-label={label} onClick={onPress} className={cn('stack-surface stack-press flex h-11 w-11 items-center justify-center rounded-full bg-white', INK, className)}>
@@ -35,8 +37,7 @@ function PlayButton({ label, onPress, disabled }: { label: string; onPress: () =
 
 type StartProps = {
   best: number;
-  setLabel: string;
-  poolSize: number;
+  poolName: PoolName;
   cubeName: string | null;
   canPlay: boolean;
   muted: boolean;
@@ -46,7 +47,7 @@ type StartProps = {
   onToggleMute: () => void;
 };
 
-export function StartOverlay({ best, setLabel, poolSize, cubeName, canPlay, muted, onPlay, onClose, onCube, onToggleMute }: StartProps) {
+export function StartOverlay({ best, poolName, cubeName, canPlay, muted, onPlay, onClose, onCube, onToggleMute }: StartProps) {
   return (
     <div className="stack-font absolute inset-0 flex flex-col text-white">
       <div className="flex items-center justify-between px-4" style={{ paddingTop: safeTop }}>
@@ -59,7 +60,7 @@ export function StartOverlay({ best, setLabel, poolSize, cubeName, canPlay, mute
       </div>
 
       <div className="mt-8 flex flex-col items-center">
-        <h1 className="stack-rise stack-glow select-none text-[68px] font-black uppercase leading-none tracking-[0.08em]">Stack</h1>
+        <h1 className="stack-rise stack-glow select-none text-[56px] font-black uppercase leading-none tracking-[0.08em]">BLOCK-UP</h1>
         {best > 0 && (
           <div className={cn('stack-rise stack-surface mt-4 flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 [animation-delay:80ms]', INK)}>
             <Crown className="h-4 w-4 text-[#ffb020]" fill="#ffc94d" strokeWidth={2.2} />
@@ -78,8 +79,12 @@ export function StartOverlay({ best, setLabel, poolSize, cubeName, canPlay, mute
             <span className="truncate text-[15px] font-extrabold">{cubeName ?? 'Tap mode'}</span>
           </button>
           <div className={cn('stack-surface flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3', INK)}>
-            <span className="truncate text-[15px] font-extrabold">{setLabel}</span>
-            <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#18205b]/45">{poolSize}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-[15px] font-extrabold">
+                {poolName.set} <span className="tabular-nums text-[#18205b]/45">({poolName.count})</span>
+              </span>
+              {poolName.scope && <span className="truncate text-[13px] font-bold text-[#18205b]/55">{poolName.scope}</span>}
+            </span>
           </div>
         </div>
       </div>
@@ -183,7 +188,7 @@ export function PauseOverlay({ muted, onResume, onQuit, onToggleMute }: { muted:
 type RunResultsProps = {
   result: StackResult;
   best: number;
-  setLabel: string;
+  poolName: PoolName;
   onAgain: () => void;
   onDone: () => void;
   clean: boolean;
@@ -303,7 +308,7 @@ function RunDetails({ result, onHide, onAgain, onTrain }: { result: StackResult;
   );
 }
 
-export function RunResults({ result, best, setLabel, onAgain, onDone, onTrain, clean, bottomRef }: RunResultsProps) {
+export function RunResults({ result, best, poolName, onAgain, onDone, onTrain, clean, bottomRef }: RunResultsProps) {
   const [details, setDetails] = useState(false);
   const chrome = cn('transition-opacity duration-200', clean ? 'opacity-0' : 'pointer-events-auto');
 
@@ -331,7 +336,9 @@ export function RunResults({ result, best, setLabel, onAgain, onDone, onTrain, c
               Best {best}
             </span>
           )}
-          <span className="stack-glow text-[15px] font-extrabold text-white/90">{setLabel}</span>
+          <span className="stack-glow text-[15px] font-extrabold text-white/90">
+            {poolName.set}{poolName.scope && ` · ${poolName.scope}`} ({poolName.count})
+          </span>
         </div>
       </div>
 

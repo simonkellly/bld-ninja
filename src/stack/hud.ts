@@ -1,5 +1,5 @@
 import { Store } from '@tanstack/react-store';
-import type { StackPhase, StackResult, StackRun } from './model/run';
+import { COUNTDOWN_STEP, type StackPhase, type StackResult, type StackRun } from './model/run';
 
 export type StackHud = {
   phase: StackPhase;
@@ -38,7 +38,7 @@ export function publishHud(run: StackRun) {
     phase: run.phase,
     height: run.height,
     streak: run.streak,
-    countdown: run.phase === 'countdown' ? Math.max(1, Math.ceil(run.countdownLeft() / 0.8)) : null,
+    countdown: run.phase === 'countdown' ? Math.max(1, Math.ceil(run.countdownLeft() / COUNTDOWN_STEP)) : null,
     next: SHOWS_NEXT.has(run.phase) ? (run.next?.caseKey ?? null) : null,
     tapMode: run.tapMode,
     wrong: wrong && run.t < wrongUntil ? wrong : null,

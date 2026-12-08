@@ -31,10 +31,10 @@ export default function StackScreen() {
   const isMobile = useIsMobile();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const game = useStackGame(canvasRef);
+  const best = useStore(StackRecordsStore, s => s.best[game.recordKey] ?? 0);
   const phase = useStore(StackHudStore, s => s.phase);
   const result = useStore(StackHudStore, s => s.result);
   const set = useStore(AlgStore, s => s.currentSet);
-  const best = useStore(StackRecordsStore, s => s.best[set] ?? 0);
   const muted = useStore(StackRecordsStore, s => s.muted);
   const cube = useStore(CubeStore, s => s.cube);
   const safe = useSafeArea();
@@ -126,8 +126,7 @@ export default function StackScreen() {
       {onStart && (
         <StartOverlay
           best={best}
-          setLabel={set}
-          poolSize={game.poolSize}
+          poolName={game.poolName}
           cubeName={cube ? (cube.device.name ?? 'Smart cube') : null}
           canPlay={game.canPlay}
           muted={muted}
@@ -139,7 +138,7 @@ export default function StackScreen() {
       )}
       {playing && <PlayHud onPause={() => game.setPaused(true)} onDecline={game.declineRevive} />}
       {playing && game.paused && <PauseOverlay muted={muted} onResume={() => game.setPaused(false)} onQuit={game.showStart} onToggleMute={toggleMute} />}
-      {result && <RunResults result={result} best={best} setLabel={set} onAgain={game.start} onDone={game.showStart} onTrain={train} clean={clean} bottomRef={bottomRef} />}
+      {result && <RunResults result={result} best={best} poolName={game.poolName} onAgain={game.start} onDone={game.showStart} onTrain={train} clean={clean} bottomRef={bottomRef} />}
     </div>
   );
 }

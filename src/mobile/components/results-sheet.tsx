@@ -1,6 +1,6 @@
 import { cn } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
-import { ChevronDown, Layers, Target, Trash2 } from 'lucide-react';
+import { ChevronDown, Gamepad2, Target, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AlgStore } from '@/algs/logic/alg-store';
 import { type AttemptSession, deleteAttempt, deleteSession, groupSessions } from '@/algs/logic/attempt-sessions';
@@ -79,13 +79,13 @@ function SessionCard({ session, open, onToggle, onDelete }: { session: AttemptSe
   const count = session.attempts.length;
   const newestFirst = useMemo(() => [...session.attempts].reverse(), [session.attempts]);
   const rows = all ? newestFirst : newestFirst.slice(0, ROWS);
-  const Icon = session.run ? Layers : Target;
+  const Icon = session.run ? Gamepad2 : Target;
 
   return (
     <div className="overflow-hidden rounded-2xl bg-content2">
       <div className="flex items-center gap-2 py-1.5 pl-3 pr-0.5">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left">
-          <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', session.run ? 'bg-secondary/15 text-secondary' : 'bg-primary/15 text-primary')}>
+          <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', session.run ? 'bg-[#ffb020]/15 text-[#c27a00] dark:text-[#ffc94d]' : 'bg-primary/15 text-primary')}>
             <Icon className="h-[18px] w-[18px]" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">

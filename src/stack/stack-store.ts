@@ -29,13 +29,13 @@ export function pairBestsFor(set: string) {
   );
 }
 
-export function saveRun(set: string, height: number, bests: Map<string, number>) {
+export function saveRun(recordKey: string, set: string, height: number, bests: Map<string, number>) {
   StackRecordsStore.setState(state => {
     const pairBests = { ...state.pairBests };
     for (const [caseKey, ms] of bests) {
       const key = `${set}:${caseKey}`;
       if (pairBests[key] === undefined || ms < pairBests[key]) pairBests[key] = ms;
     }
-    return { ...state, runs: state.runs + 1, best: { ...state.best, [set]: Math.max(state.best[set] ?? 0, height) }, pairBests };
+    return { ...state, runs: state.runs + 1, best: { ...state.best, [recordKey]: Math.max(state.best[recordKey] ?? 0, height) }, pairBests };
   });
 }

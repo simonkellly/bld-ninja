@@ -85,7 +85,8 @@ export type RunConfig = {
 };
 
 const DROP_TIME = 0.12;
-const COUNTDOWN = 2.4;
+export const COUNTDOWN_STEP = 0.8;
+const COUNTDOWN = COUNTDOWN_STEP * 3;
 const FALL_DELAY = 1.3;
 const DEMO_PAIRS = ['UF', 'PJ', 'LB', 'DK', 'MX', 'GT', 'RW', 'CQ'];
 

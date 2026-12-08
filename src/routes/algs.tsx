@@ -2,7 +2,8 @@ import { AlgStore } from '@/algs/logic/alg-store';
 import CaseSettings from '@/algs/components/case-settings';
 import LiveCubeDisplay from '@/algs/components/live-cube-display';
 import { useAlgTrainer } from '@/algs/logic/use-alg-trainer';
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Gamepad2 } from 'lucide-react';
 import { useStore } from '@tanstack/react-store';
 import ResultsDisplay from '@/algs/components/results-display';
 import StatDisplay from '@/algs/components/stat-display';
@@ -19,8 +20,15 @@ export const Route = createFileRoute('/algs')({
 function Sidebar() {
   return (
     <div className="w-96 flex-none flex flex-col rounded-large p-4 border-small border-default-200 rounded-r-none">
-      <h1 className="font-bold text-3xl">Alg Trainer</h1>
-      <h2 className="font-normal text-1xl">Customise the cases to train</h2>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-bold text-3xl">Alg Trainer</h1>
+          <h2 className="font-normal text-1xl">Customise the cases to train</h2>
+        </div>
+        <Link to="/stack" aria-label="Play Stack" title="Play Stack" className="stack-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#ffd75e] to-[#ffb020] text-[#18205b] shadow-small">
+          <Gamepad2 className="h-5 w-5" strokeWidth={2.4} />
+        </Link>
+      </div>
       <CaseSettings />
       <div className="flex-grow" />
       <div className="flex-none h-64">

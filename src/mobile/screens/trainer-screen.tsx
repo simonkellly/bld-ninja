@@ -1,7 +1,7 @@
 import { Button, cn, Skeleton } from '@heroui/react';
 import { useNavigate } from '@tanstack/react-router';
 import { useStore } from '@tanstack/react-store';
-import { ArrowRight, Eye, EyeOff, Layers, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Gamepad2, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { DrawLiveMoves } from '@/algs/components/live-cube-display';
@@ -257,9 +257,9 @@ export default function TrainerScreen() {
               void haptics.tap();
               void navigate({ to: '/stack' });
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-default-200 bg-content1 active:opacity-70"
+            className="stack-press flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-b from-[#ffd75e] to-[#ffb020] shadow-small text-[#18205b]"
           >
-            <Layers className="h-[18px] w-[18px]" />
+            <Gamepad2 className="h-5 w-5" strokeWidth={2.4} />
           </button>
           {drill ? (
             <span className="flex h-10 items-center gap-1 rounded-full bg-primary/15 pl-3.5 pr-1 text-sm font-semibold text-primary">
