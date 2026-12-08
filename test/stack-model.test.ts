@@ -151,14 +151,13 @@ test("a tall enough tower gets one second chance, recorded with the miss as a re
   expect(attempts.at(-1)).toMatchObject({ caseKey: missed, retries: 1 });
 });
 
-test("tap mode plays without recording trainer attempts", async () => {
+test("tap mode drops on a tap and records no trainer attempts", async () => {
   const pool = ["AB", "AC", "AD"].map(caseKey => ({ caseKey, alg: caseKey }));
   const attempts: unknown[] = [];
   const run = new StackRun({ onAttempt: a => attempts.push(a) });
   run.start({ pool, tapMode: true, rand: seeded(2) });
   for (let t = 0; t < 2.5; t += 0.02) run.update(0.02);
-  expect(run.currentChoices()).toHaveLength(3);
-  run.choose(run.active!.pair.caseKey);
+  run.confirm();
   expect(run.height).toBe(1);
   expect(attempts).toHaveLength(0);
 });

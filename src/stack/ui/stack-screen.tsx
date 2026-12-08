@@ -34,7 +34,6 @@ export default function StackScreen() {
   const game = useStackGame(canvasRef);
   const phase = useStore(StackHudStore, s => s.phase);
   const result = useStore(StackHudStore, s => s.result);
-  const hasChoices = useStore(StackHudStore, s => (s.choices?.length ?? 0) > 0);
   const set = useStore(AlgStore, s => s.currentSet);
   const best = useStore(StackRecordsStore, s => s.best[set] ?? 0);
   const muted = useStore(StackRecordsStore, s => s.muted);
@@ -61,22 +60,20 @@ export default function StackScreen() {
     const bottom = Math.max(safe.bottom, 16);
     if (result) game.setInsets({ top: top + 30, bottom: sheetHeight });
     else if (onStart) game.setInsets({ top: top + 150, bottom: bottom + 170 });
-    else game.setInsets({ top: top + 110, bottom: hasChoices ? bottom + 200 : bottom + 30 });
-  }, [game, safe, result, onStart, hasChoices, sheetHeight]);
+    else game.setInsets({ top: top + 110, bottom: game.tapMode ? bottom + 90 : bottom + 30 });
+  }, [game, safe, result, onStart, sheetHeight]);
 
   const toggleMute = () => StackRecordsStore.setState(s => ({ ...s, muted: !s.muted }));
   const close = () => void navigate({ to: '/algs' });
 
-  // Keyboard: space starts, escape pauses, 1-3 pick an alg in tap mode.
+  // Keyboard: space starts (and drops in tap mode), escape pauses.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shouldIgnoreEvent(event)) return;
       if (event.key === ' ' && (onStart || result)) game.start();
+      else if (event.key === ' ' && playing) game.confirm();
       else if (event.key === 'Escape' && playing) game.setPaused(!game.paused);
-      else if (/^[1-3]$/.test(event.key)) {
-        const choice = StackHudStore.state.choices?.[Number(event.key) - 1];
-        if (choice) game.choose(choice.caseKey);
-      } else return;
+      else return;
       event.preventDefault();
     };
     document.addEventListener('keydown', onKey);
@@ -92,7 +89,11 @@ export default function StackScreen() {
 
   return (
     <div className="absolute inset-0 select-none overflow-hidden bg-black">
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full touch-none"
+        onPointerDown={() => playing && !game.paused && game.confirm()}
+      />
       <PairTag ref={game.tagRef} />
       {onStart && (
         <StartOverlay
@@ -108,7 +109,7 @@ export default function StackScreen() {
           onToggleMute={toggleMute}
         />
       )}
-      {playing && <PlayHud onPause={() => game.setPaused(true)} onChoose={game.choose} onDecline={game.declineRevive} />}
+      {playing && <PlayHud onPause={() => game.setPaused(true)} onDecline={game.declineRevive} />}
       {playing && game.paused && <PauseOverlay muted={muted} onResume={() => game.setPaused(false)} onQuit={game.showStart} onToggleMute={toggleMute} />}
       {result && <ResultsSheet result={result} best={best} onAgain={game.start} onDone={game.showStart} sheetRef={sheetRef} />}
     </div>

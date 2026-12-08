@@ -3,7 +3,7 @@ import type { MoveLike } from '@/algs/logic/alg-matcher';
 import { type Axis, BASE, BLOCK_H, type Footprint, grow, GROW_STREAK, resolveDrop, shifted, sizeAlong, type Tier } from './geometry';
 import { CommJudge, type Judgement } from './judge';
 import { baseFuse, fuseAt, JOLT, MILESTONE, offsetAt, REVIVE_MIN_HEIGHT, slideTimeAt } from './pacing';
-import { algChoices, CasePicker } from './picker';
+import { CasePicker } from './picker';
 import type { PoolAlg } from './types';
 
 export type StackPhase = 'idle' | 'demo' | 'countdown' | 'play' | 'falling' | 'revive' | 'over';
@@ -34,7 +34,6 @@ export type ActiveBlock = {
   jolt: number;
   joltAt: number;
   wrongs: number;
-  choices: PoolAlg[] | null;
 };
 
 export type PairTime = { caseKey: string; alg: string; ms: number };
@@ -119,7 +118,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
   active: ActiveBlock | null = null;
   next: PoolAlg | null = null;
   streak = 0;
-  revive: { pair: PoolAlg; deadline: number; total: number; choices: PoolAlg[] | null; retries: number } | null = null;
+  revive: { pair: PoolAlg; deadline: number; total: number; retries: number } | null = null;
   tapMode = false;
 
   private hooks: StackHooks<E>;
@@ -201,12 +200,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
     return null;
   }
 
-  currentChoices(): PoolAlg[] | null {
-    if (this.phase === 'play') return this.active?.choices ?? null;
-    if (this.phase === 'revive') return this.revive?.choices ?? null;
-    return null;
-  }
-
   // ---------------------------------------------------------------- starting
 
   start(config: RunConfig) {
@@ -254,11 +247,10 @@ export class StackRun<E extends MoveLike = MoveLike> {
 
   // ---------------------------------------------------------------- input
 
-  /** Tap mode: the player picked the alg belonging to `caseKey`. */
-  choose(caseKey: string) {
-    const target = this.currentTarget();
-    if (!target) return;
-    this.handle(caseKey === target.caseKey ? { kind: 'correct', moves: [] } : { kind: 'wrong', caseKey, inverse: caseKey === [...target.caseKey].reverse().join('') }, false);
+  /** Tap mode: the player has done the comm on a regular cube and taps to drop the block. */
+  confirm() {
+    if (!this.tapMode || !this.currentTarget()) return;
+    this.handle({ kind: 'correct', moves: [] }, false);
   }
 
   /** A move from the smart cube. */
@@ -320,7 +312,6 @@ export class StackRun<E extends MoveLike = MoveLike> {
       jolt: 0,
       joltAt: -9,
       wrongs: 0,
-      choices: this.tapMode ? algChoices(this.config.pool, pair, 3, this.rand) : null,
     };
     this.active = block;
     this.judge?.setTarget(pair, this.config.pool);
@@ -444,7 +435,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
 
   private offerRevive(pair: PoolAlg, retries: number) {
     const total = Math.max(4, fuseAt(this.fuseBase, this.tower.length) * 1.6);
-    this.revive = { pair, deadline: this.t + total, total, choices: this.tapMode ? algChoices(this.config.pool, pair, 3, this.rand) : null, retries };
+    this.revive = { pair, deadline: this.t + total, total, retries };
     this.judge?.setTarget(pair, this.config.pool);
     this.setPhase('revive');
     this.emit({ type: 'reviveOffer', pair, seconds: total });
@@ -513,7 +504,7 @@ export class StackRun<E extends MoveLike = MoveLike> {
     const keys = this.config.pool.length > 0 ? this.config.pool.map(p => p.caseKey) : DEMO_PAIRS;
     const pair = { caseKey: keys[Math.floor(this.rand() * keys.length)], alg: '' };
     const floor = this.tower.length;
-    this.active = { id: this.nextId++, floor, pair, axis: floor % 2 === 0 ? 'z' : 'x', dir: 1, spawnedAt: this.t, fuse: 1.1, slideTime: 5, driftStart: this.t + 1.1, jolt: 0, joltAt: -9, wrongs: 0, choices: null };
+    this.active = { id: this.nextId++, floor, pair, axis: floor % 2 === 0 ? 'z' : 'x', dir: 1, spawnedAt: this.t, fuse: 1.1, slideTime: 5, driftStart: this.t + 1.1, jolt: 0, joltAt: -9, wrongs: 0 };
     this.emit({ type: 'spawn', block: this.active });
   }
 

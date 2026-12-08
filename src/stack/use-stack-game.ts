@@ -39,6 +39,8 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   const runRef = useRef<StackRun<CubeMoveEvent> | null>(null);
   const sceneRef = useRef<StackScene | null>(null);
   const tagRef = useRef<HTMLDivElement | null>(null);
+  // When the current run started: its attempts are grouped as one session in the trainer's history.
+  const runStartRef = useRef(0);
   const pausedRef = useRef(false);
   const [paused, setPausedState] = useState(false);
   const [ready, setReady] = useState(false);
@@ -118,7 +120,7 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     run.setHooks({
       onEvent,
       measure: moves => executionTime(moves),
-      onAttempt: ({ caseKey, execMs, retries, firstCase }) => void recordAttempt({ set, caseKey, firstCase, retries, time: execMs }),
+      onAttempt: ({ caseKey, execMs, retries, firstCase }) => void recordAttempt({ set, caseKey, firstCase, retries, time: execMs, run: runStartRef.current }),
       onInverse: caseKey => void recordInverse(set, caseKey),
     });
   }, [run, set]);
@@ -210,6 +212,7 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     setPaused(false);
     sceneRef.current?.setOverview(false);
     sceneRef.current?.shufflePalette();
+    runStartRef.current = Date.now();
     run.start({
       pool,
       history,
@@ -234,7 +237,7 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
     canPlay: pool.length >= 2,
     poolSize: pool.length,
     tapMode,
-    choose: (caseKey: string) => run.choose(caseKey),
+    confirm: () => run.confirm(),
     declineRevive: () => run.declineRevive(),
   };
 }

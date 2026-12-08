@@ -1,7 +1,10 @@
 import {
   NeutralToneMapping,
-  Fog,
   AdditiveBlending,
+  Group,
+  type MeshStandardMaterial,
+  HalfFloatType,
+  WebGLRenderTarget,
   CanvasTexture,
   Color,
   DirectionalLight,
@@ -16,7 +19,6 @@ import {
   PMREMGenerator,
   Scene,
   SRGBColorSpace,
-  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -25,15 +27,17 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BLOCK_H, type Footprint } from '../model/geometry';
 import type { StackEvent, StackRun } from '../model/run';
-import { CloudLayer } from './clouds';
-import { ToyField } from './toys';
+import { Backdrop } from './backdrop';
 import { FuseFace } from './fuse-face';
+import { createGradePass } from './grade-pass';
+import { NearClouds } from './near-clouds';
 import { blockColor, newSky, skyAt, START_HUES } from './palette';
 import { Particles } from './particles';
-import { SkyLayer } from './sky';
+import { hexPlatformGeometry } from './props';
+import { setRim, SoftLight, softMaterial } from './soft-material';
+import { shadowTexture } from './textures';
 
 /** How far above the tower the waiting block floats. */
 const HOVER = 0.14;
@@ -42,8 +46,11 @@ const DROP_TIME = 0.12;
 const VIEW_WIDTH = 3.3;
 /** The iso camera looks down at this elevation, so world height shrinks on screen by its cosine. */
 const CAMERA_DIR = new Vector3(1, 1.05, 1).normalize();
+/** Where the key light sits relative to the top of the tower: high and to the left. */
+const KEY_OFFSET = new Vector3(-3.5, 6, 2.2);
 const SCREEN_Y_PER_WORLD_Y = Math.cos(Math.asin(CAMERA_DIR.y));
-const PEDESTAL_DEPTH = 40;
+/** The plinth under the first floor, standing on the podium. */
+const PEDESTAL_DEPTH = BLOCK_H;
 
 type BlockView = { mesh: Mesh; material: MeshPhysicalMaterial; fp: Footprint; floor: number; from: Footprint; landAt: number; flashAt: number };
 type Debris = { mesh: Mesh; material: MeshPhysicalMaterial; v: Vector3; spin: Vector3; born: number };
@@ -58,30 +65,37 @@ export type TagAnchor = { x: number; y: number; text: string; fuse: number; ghos
 const LATERAL = new Vector3(1, 0, -1).normalize();
 
 /**
- * Renders a StackRun in 3D: glossy bevelled blocks under a studio environment
- * with soft shadows, a shader sky, bloom on light effects, and an orthographic
- * isometric camera that rides up with the tower.
+ * Renders a StackRun: the tower in a crisp isometric view, standing on a
+ * floating island, composited over a perspective world that falls away as
+ * it climbs. Soft shadows, multisampled post-processing, a whisper of bloom
+ * on light effects, and a colour grade for danger moments.
  */
 export class StackScene {
   private readonly renderer: WebGLRenderer;
   private readonly composer: EffectComposer;
-  private readonly bloom: UnrealBloomPass;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  private readonly sky = new SkyLayer();
+  private readonly backdrop = new Backdrop();
+  private readonly grade = createGradePass();
   private readonly skyColors = newSky();
   private readonly hemi: HemisphereLight;
   private readonly key: DirectionalLight;
   private readonly keyTarget = new Object3D();
+  private readonly light = new SoftLight(KEY_OFFSET, 0.4, 0.32);
+  private readonly fill = new Color();
   private readonly particles = new Particles();
   private readonly ringTexture: CanvasTexture;
   private readonly pedestal: Mesh;
   private readonly pedestalMaterial: MeshPhysicalMaterial;
+  private readonly podium = new Group();
+  private readonly podiumMaterials: MeshStandardMaterial[] = [];
   private readonly geometries = new Map<string, RoundedBoxGeometry>();
   private readonly faceGeometry = new PlaneGeometry(1, 1);
-  private readonly toys = new ToyField();
-  private readonly fog = new Fog(0xffffff, 33, 64);
-  private readonly clouds = new CloudLayer();
+  private readonly contactShadow = new Mesh(
+    this.faceGeometry,
+    new MeshBasicMaterial({ map: shadowTexture('square', 0.7), color: '#7a4520', transparent: true, opacity: 0.5, depthWrite: false }),
+  );
+  private readonly nearClouds = new NearClouds(this.light);
 
   private run: StackRun | null = null;
   private startHue = START_HUES[0];
@@ -100,6 +114,10 @@ export class StackScene {
   private desat = 0;
   private shake = 0;
   private clock = 0;
+  private devicePixelRatio = 1;
+  private maxPixelRatio = 2;
+  private frameTime = 1 / 60;
+  private slowFor = 0;
   private readonly tmpColor = new Color();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -112,14 +130,14 @@ export class StackScene {
 
     const pmrem = new PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.4;
     pmrem.dispose();
 
     this.hemi = new HemisphereLight(0xffffff, 0x444466, 1.1);
     this.scene.add(this.hemi);
     this.key = new DirectionalLight(0xfff3e6, 2.4);
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(1024, 1024);
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.015;
     this.key.shadow.radius = 4;
@@ -133,28 +151,47 @@ export class StackScene {
     this.key.target = this.keyTarget;
     this.scene.add(this.key, this.keyTarget);
 
-    this.pedestalMaterial = new MeshPhysicalMaterial({ roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.35 });
-    this.pedestal = new Mesh(new RoundedBoxGeometry(1, PEDESTAL_DEPTH, 1, 2, 0.025), this.pedestalMaterial);
+    this.pedestalMaterial = softMaterial({ light: this.light, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.25, rimStrength: 0.3, gradient: 0.1, gradientHeight: BLOCK_H * 4 }, true) as MeshPhysicalMaterial;
+    this.pedestal = new Mesh(new RoundedBoxGeometry(1, PEDESTAL_DEPTH * 0.97, 1, 3, 0.045), this.pedestalMaterial);
     this.pedestal.position.y = -PEDESTAL_DEPTH / 2;
     this.pedestal.receiveShadow = true;
     this.scene.add(this.pedestal);
+    this.buildPodium();
 
     this.scene.add(this.particles.points);
     this.ringTexture = makeRingTexture();
-    this.scene.fog = this.fog;
+    this.scene.add(this.nearClouds.group);
 
-    this.scene.add(this.toys.group);
-    this.scene.add(this.clouds.group);
-
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.sky.scene, this.sky.camera));
+    // Multisampled half-float targets: post-processing would otherwise lose the renderer's antialiasing.
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, target);
+    this.composer.addPass(new RenderPass(this.backdrop.scene, this.backdrop.camera));
     const main = new RenderPass(this.scene, this.camera);
     main.clear = false;
     main.clearDepth = true;
     this.composer.addPass(main);
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.5, 0.5, 0.93);
-    this.composer.addPass(this.bloom);
+    this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
+  }
+
+  /** The floating hex platform the tower stands on: a cream top over a softly lit rim. */
+  private buildPodium() {
+    const top = softMaterial({ light: this.light, color: '#f4e3c8', roughness: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.35, rimStrength: 0.3, gradient: 0 }, true);
+    const rim = softMaterial({ light: this.light, color: '#ffab4a', roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3, rimStrength: 0.4, gradient: 0.25, gradientHeight: 0.6 }, true);
+    this.podiumMaterials.push(top, rim);
+    const height = 0.3;
+    const mesh = new Mesh(hexPlatformGeometry(1.05, height), [top, rim]);
+    mesh.position.y = -PEDESTAL_DEPTH - height;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    this.podium.add(mesh);
+    // Soft occlusion where the tower meets the platform.
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.y = -PEDESTAL_DEPTH + 0.002;
+    this.contactShadow.scale.setScalar(1.28);
+    this.contactShadow.renderOrder = 1;
+    this.podium.add(this.contactShadow);
+    this.scene.add(this.podium);
   }
 
   // ---------------------------------------------------------------- wiring
@@ -172,12 +209,33 @@ export class StackScene {
   setSize(width: number, height: number, pixelRatio: number) {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
-    const ratio = Math.min(pixelRatio, 2);
+    this.devicePixelRatio = pixelRatio;
+    this.applyPixelRatio();
+  }
+
+  private applyPixelRatio() {
+    const ratio = Math.min(this.devicePixelRatio, this.maxPixelRatio);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(this.width, this.height);
-    this.bloom.resolution.set(this.width / 2, this.height / 2);
+  }
+
+  /**
+   * Keeps the frame rate up on slower phones: if frames run long for a couple
+   * of seconds the render resolution steps down, to no less than 1.25×.
+   */
+  private adaptQuality(dt: number) {
+    if (dt <= 0) return;
+    this.frameTime += (dt - this.frameTime) * 0.05;
+    this.slowFor = this.frameTime > 1 / 48 ? this.slowFor + dt : 0;
+    if (this.slowFor > 2 && this.maxPixelRatio > 1.25) {
+      this.maxPixelRatio = Math.max(1.25, this.maxPixelRatio - 0.25);
+      this.slowFor = 0;
+      this.applyPixelRatio();
+    }
+    this.backdrop.setSize(this.width / this.height);
+    this.grade.uniforms.uAspect.value = this.width / this.height;
   }
 
   /** Pulls the camera back to show the whole tower, for the end of a run. */
@@ -278,23 +336,32 @@ export class StackScene {
     const key = `${w.toFixed(3)}x${d.toFixed(3)}`;
     let g = this.geometries.get(key);
     if (!g) {
-      g = new RoundedBoxGeometry(w, BLOCK_H * 0.97, d, 4, Math.min(0.045, w * 0.18, d * 0.18));
+      g = new RoundedBoxGeometry(w, BLOCK_H * 0.97, d, 3, Math.min(0.045, w * 0.18, d * 0.18));
       this.geometries.set(key, g);
     }
     return g;
   }
 
   private material(floor: number) {
-    return new MeshPhysicalMaterial({
-      color: blockColor(this.startHue, floor, new Color()),
-      roughness: 0.3,
-      metalness: 0,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      sheen: 0.4,
-      sheenRoughness: 0.5,
-      sheenColor: new Color('#ffffff'),
-    });
+    const material = softMaterial(
+      {
+        color: blockColor(this.startHue, floor, new Color()),
+        roughness: 0.45,
+        metalness: 0,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.25,
+        rim: '#ffffff',
+        rimStrength: 0.28,
+        rimPower: 2.8,
+        gradient: 0.1,
+        gradientHeight: BLOCK_H,
+        contact: 0.22,
+        light: this.light,
+      },
+      true,
+    ) as MeshPhysicalMaterial;
+    setRim(material, this.skyColors.light);
+    return material;
   }
 
   private rebuild() {
@@ -309,7 +376,6 @@ export class StackScene {
     this.particles.clear();
     const run = this.run;
     this.pedestalMaterial.color.copy(blockColor(this.startHue, -1, this.tmpColor)).multiplyScalar(0.82);
-    this.toys.recolor(this.startHue);
     if (!run) return;
     for (const b of run.tower) this.addBlock(b.id, b.fp, b.floor, b.fp, -1);
     if (run.active) this.spawnActive(run.active.id, run.active.floor);
@@ -422,20 +488,23 @@ export class StackScene {
   render(dt: number) {
     const run = this.run;
     this.clock += dt;
+    this.adaptQuality(dt);
     if (run) this.updateWorld(run, dt);
     this.updateCamera(dt);
     this.particles.update(dt);
 
-    const climb = Math.max(0, this.cam.y / BLOCK_H);
-    skyAt(climb, this.skyColors);
-    this.sky.update(this.skyColors, { time: this.clock, climb, aspect: this.width / this.height, alert: this.alert, desat: this.desat });
-    this.hemi.color.copy(this.skyColors.haze).lerp(WHITE, 0.45);
-    this.hemi.groundColor.copy(this.skyColors.shade).lerp(DARK, 0.35);
-    this.key.color.copy(this.skyColors.sun).lerp(WHITE, 0.5);
-    this.key.intensity = 2.4 - this.skyColors.night * 0.9;
-    this.fog.color.copy(this.skyColors.mid).lerp(this.skyColors.haze, 0.4);
-    this.toys.update(dt, this.cam.y, LATERAL, CAMERA_DIR.clone().negate());
-    this.clouds.update(dt, this.cam.y, LATERAL, CAMERA_DIR.clone().negate(), this.skyColors.cloud, this.skyColors.shade, 1 - this.skyColors.space * 0.9);
+    const climb = Math.max(0, this.cam.y);
+    skyAt(climb / BLOCK_H, this.skyColors);
+    this.backdrop.update(dt, this.clock, climb, this.cam.orbit, this.skyColors);
+    this.light.update(this.camera, this.fill.copy(this.skyColors.mid).lerp(this.skyColors.shade, 0.35));
+    this.hemi.color.copy(this.skyColors.light);
+    this.hemi.groundColor.copy(this.skyColors.shade).lerp(DARK, 0.25);
+    this.hemi.intensity = 1.25 - this.skyColors.night * 0.35;
+    this.key.color.copy(this.skyColors.light);
+    this.key.intensity = 2.0 - this.skyColors.night * 0.7;
+    this.nearClouds.update(dt, this.cam.y, LATERAL, CAMERA_DIR.clone().negate(), this.skyColors.cloud, this.skyColors.shade);
+    this.grade.uniforms.uAlert.value = this.alert;
+    this.grade.uniforms.uDesat.value = this.desat;
 
     this.alert = Math.max(0, this.alert - dt * 2.2);
     const wantDesat = run?.phase === 'revive' || run?.phase === 'falling' ? 0.55 : 0;
@@ -447,8 +516,12 @@ export class StackScene {
   private updateWorld(run: StackRun, dt: number) {
     const t = run.t;
     // Placed blocks: drop in, squash on landing, flash on perfect.
+    // Blocks well below the bottom of the screen are skipped, unless the camera has pulled back.
+    const cullBelow = this.overview ? -Infinity : this.cam.y - this.cam.view * 1.2;
     for (const b of this.blocks.values()) {
       const restY = b.floor * BLOCK_H + BLOCK_H / 2;
+      b.mesh.visible = restY > cullBelow;
+      if (!b.mesh.visible) continue;
       if (b.landAt > 0 && t < b.landAt) {
         // Dropping from the hover height; a sliced block's kept part falls at its final footprint.
         const k = 1 - Math.max(0, (b.landAt - t) / DROP_TIME);
@@ -464,7 +537,7 @@ export class StackScene {
       const flash = t - b.flashAt;
       if (flash < 0.5) {
         b.material.emissive.setRGB(1, 1, 1);
-        b.material.emissiveIntensity = 0.9 * (1 - flash / 0.5) ** 2;
+        b.material.emissiveIntensity = 0.32 * (1 - flash / 0.5) ** 2;
       } else if (b.material.emissiveIntensity !== 0) b.material.emissiveIntensity = 0;
     }
 
@@ -484,7 +557,7 @@ export class StackScene {
       const danger = fuse <= 0 ? Math.min(1, run.offset(model) / Math.max(0.01, fp.w)) : 0;
       a.fuse.draw(a.fp.w / a.fp.d, fuse);
       a.material.emissive.setRGB(1, wrong < 0.4 ? 0.2 : 1, wrong < 0.4 ? 0.25 : 1);
-      a.material.emissiveIntensity = wrong < 0.4 ? 0.7 * (1 - wrong / 0.4) : 0.06 + 0.04 * Math.sin(t * 6) + danger * 0.1;
+      a.material.emissiveIntensity = wrong < 0.4 ? 0.45 * (1 - wrong / 0.4) : 0.03 + danger * 0.06;
     }
 
     // The second-chance ghost pulses with its timer.
@@ -526,14 +599,9 @@ export class StackScene {
       const s = 1 + (r.grow - 1) * e;
       const base = r.mesh.userData.base as { w: number; d: number };
       r.mesh.scale.set(base.w * s, base.d * s, 1);
-      r.material.opacity = (1 - k) ** 1.5;
+      r.material.opacity = 0.7 * (1 - k) ** 1.5;
     }
 
-    // Faint motes drifting up past the tower.
-    if (Math.random() < dt * 3) {
-      const top = run.topY();
-      this.particles.burst((Math.random() - 0.5) * 3, top - 1.5 - Math.random() * 1.5, (Math.random() - 0.5) * 3, { count: 1, color: this.skyColors.sun, speed: 0.05, up: 0.35, size: 0.035, life: 4, gravity: -0.02, drag: 0.2 });
-    }
   }
 
   /** Screen position for the pair tag above the waiting block (or the second-chance ghost). */
@@ -603,7 +671,7 @@ export class StackScene {
 
     // Keep the key light and its shadow box riding with the tower top.
     this.keyTarget.position.set(0, towerH, 0);
-    this.key.position.set(-3.5, towerH + 6, 2.2);
+    this.key.position.copy(KEY_OFFSET).setY(towerH + KEY_OFFSET.y);
     const reach = this.overview ? Math.max(2.6, towerH * 0.7 + 1) : 2.6;
     const sc = this.key.shadow.camera;
     if (sc.top !== reach) {
@@ -622,17 +690,19 @@ export class StackScene {
     this.pedestal.geometry.dispose();
     this.pedestalMaterial.dispose();
     this.particles.dispose();
-    this.toys.dispose();
-    this.clouds.dispose();
+    this.nearClouds.dispose();
+    this.backdrop.dispose();
+    for (const m of this.podium.children) (m as Mesh).geometry.dispose();
+    for (const m of this.podiumMaterials) m.dispose();
+    this.contactShadow.material.map?.dispose();
+    this.contactShadow.material.dispose();
     this.ringTexture.dispose();
-    this.sky.dispose();
     this.scene.environment?.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }
 }
 
-const WHITE = new Color('#ffffff');
 const DARK = new Color('#1a1a2a');
 
 /** A soft glowing rounded-square outline, stretched over a footprint for perfect-drop rings. */

@@ -62,22 +62,3 @@ export class CasePicker {
     }
   }
 }
-
-/** Tap mode: the pair's alg plus look-alike algs from pairs sharing a letter, shuffled. */
-export function algChoices(pool: PoolAlg[], correct: PoolAlg, count = 3, rand: () => number = Math.random): PoolAlg[] {
-  const others = pool.filter(p => p.caseKey !== correct.caseKey && p.alg !== correct.alg);
-  const similar = others.filter(p => p.caseKey[0] === correct.caseKey[0] || p.caseKey[1] === correct.caseKey[1]);
-  const picked: PoolAlg[] = [];
-  const take = (list: PoolAlg[]) => {
-    const candidates = list.filter(p => !picked.includes(p));
-    while (picked.length < count - 1 && candidates.length > 0) picked.push(candidates.splice(Math.floor(rand() * candidates.length), 1)[0]);
-  };
-  take(similar);
-  take(others);
-  const options = [correct, ...picked];
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
-  return options;
-}

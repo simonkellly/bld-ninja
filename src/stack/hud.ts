@@ -1,6 +1,5 @@
 import { Store } from '@tanstack/react-store';
 import type { StackPhase, StackResult, StackRun } from './model/run';
-import type { PoolAlg } from './model/types';
 
 export type StackHud = {
   phase: StackPhase;
@@ -9,14 +8,14 @@ export type StackHud = {
   /** Seconds left on the countdown, rounded up, or null. */
   countdown: number | null;
   next: string | null;
-  choices: PoolAlg[] | null;
+  tapMode: boolean;
   /** The pair whose comm was done instead, shown briefly. */
   wrong: { did: string; inverse: boolean; key: number } | null;
   reviving: boolean;
   result: StackResult | null;
 };
 
-const INITIAL: StackHud = { phase: 'idle', height: 0, streak: 0, countdown: null, next: null, choices: null, wrong: null, reviving: false, result: null };
+const INITIAL: StackHud = { phase: 'idle', height: 0, streak: 0, countdown: null, next: null, tapMode: false, wrong: null, reviving: false, result: null };
 
 export const StackHudStore = new Store<StackHud>(INITIAL);
 
@@ -42,7 +41,7 @@ export function publishHud(run: StackRun) {
     streak: run.streak,
     countdown: run.phase === 'countdown' ? Math.max(1, Math.ceil(run.countdownLeft() / 0.8)) : null,
     next: run.phase === 'play' || run.phase === 'countdown' ? (run.next?.caseKey ?? null) : null,
-    choices: run.tapMode ? run.currentChoices() : null,
+    tapMode: run.tapMode,
     wrong: wrong && run.t < wrongUntil ? wrong : null,
     reviving: run.phase === 'revive',
     result,
