@@ -29,13 +29,13 @@ function useStackPool() {
     const all: PoolAlg[] = algs.flatMap(c => (c.alg ? [{ caseKey: c.key, alg: c.alg }] : []));
     const chosenLetters = letters.filter(letter => selected.includes(letter.stored));
     const chosen = chosenLetters.length > 0 ? all.filter(p => isCaseSelected(p.caseKey, selected, inverses)) : [];
-    const narrowed = chosen.length >= 2;
+    const narrowed = chosen.length >= 2 && chosen.length < all.length;
     const pool = narrowed ? chosen : all;
     const shown = chosenLetters.map(letter => letter.shown);
     return {
       pool,
       recordKey: narrowed ? `${set}|${chosenLetters.map(letter => letter.stored).join('')}${inverses ? '+inv' : ''}` : set,
-      scope: !narrowed ? null : shown.length <= 6 ? shown.join(' ') : `${shown.length} letters`,
+      scope: !narrowed ? 'All' : shown.length <= 6 ? shown.join(' ') : `${shown.length} letters`,
     };
   }, [set, algs, selected, inverses, letterKey]);
 }

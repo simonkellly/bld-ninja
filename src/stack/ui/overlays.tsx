@@ -44,10 +44,11 @@ type StartProps = {
   onPlay: () => void;
   onClose: () => void;
   onCube: () => void;
+  onCases: () => void;
   onToggleMute: () => void;
 };
 
-export function StartOverlay({ best, poolName, cubeName, canPlay, muted, onPlay, onClose, onCube, onToggleMute }: StartProps) {
+export function StartOverlay({ best, poolName, cubeName, canPlay, muted, onPlay, onClose, onCube, onCases, onToggleMute }: StartProps) {
   return (
     <div className="stack-font absolute inset-0 flex flex-col text-white">
       <div className="flex items-center justify-between px-4" style={{ paddingTop: safeTop }}>
@@ -78,14 +79,14 @@ export function StartOverlay({ best, poolName, cubeName, canPlay, muted, onPlay,
             {cubeName ? <Bluetooth className="h-[18px] w-[18px] shrink-0 text-[#22a8ff]" strokeWidth={2.6} /> : <Hand className="h-[18px] w-[18px] shrink-0 text-[#ff3d9e]" strokeWidth={2.6} />}
             <span className="truncate text-[15px] font-extrabold">{cubeName ?? 'Tap mode'}</span>
           </button>
-          <div className={cn('stack-surface flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3', INK)}>
+          <button type="button" onClick={onCases} className={cn('stack-surface stack-press flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-white px-3.5 py-3 text-left', INK)}>
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-[15px] font-extrabold">
                 {poolName.set} <span className="tabular-nums text-[#18205b]/45">({poolName.count})</span>
               </span>
               {poolName.scope && <span className="truncate text-[13px] font-bold text-[#18205b]/55">{poolName.scope}</span>}
             </span>
-          </div>
+          </button>
         </div>
       </div>
     </div>

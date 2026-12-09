@@ -6,6 +6,7 @@ import { connectWithBrowser } from '@/lib/cube/cube-connection';
 import { CubeStore } from '@/lib/cube/smart-cube';
 import { holdScreenAwake, useIsMobile } from '@/lib/platform';
 import { shouldIgnoreEvent } from '@/lib/ui/keyboard';
+import TrainerSetupSheet from '@/mobile/components/trainer-setup-sheet';
 import { openCubeSheet, updateShell } from '@/mobile/shell-store';
 import { StackHudStore } from '../hud';
 import { StackRecordsStore } from '../stack-store';
@@ -42,6 +43,7 @@ export default function StackScreen() {
   const bottomObserver = useRef<ResizeObserver | null>(null);
   const drag = useRef<{ x: number; moved: number } | null>(null);
   const [clean, setClean] = useState(false);
+  const [casesOpen, setCasesOpen] = useState(false);
 
   const playing = phase === 'countdown' || phase === 'play' || phase === 'falling' || phase === 'revive' || (phase === 'over' && !result);
   const onStart = phase === 'demo' || phase === 'idle';
@@ -68,7 +70,7 @@ export default function StackScreen() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (shouldIgnoreEvent(event)) return;
+      if (casesOpen || shouldIgnoreEvent(event)) return;
       if (event.key === ' ' && (onStart || result)) game.start();
       else if (event.key === ' ' && playing) game.confirm();
       else if (event.key === 'Escape' && playing) game.setPaused(!game.paused);
@@ -77,7 +79,7 @@ export default function StackScreen() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [game, onStart, playing, result]);
+  }, [game, onStart, playing, result, casesOpen]);
 
   const bottomRef = useCallback((el: HTMLDivElement | null) => {
     bottomObserver.current?.disconnect();
@@ -133,11 +135,13 @@ export default function StackScreen() {
           onPlay={game.start}
           onClose={close}
           onCube={() => (isMobile ? openCubeSheet() : void connectWithBrowser())}
+          onCases={() => setCasesOpen(true)}
           onToggleMute={toggleMute}
         />
       )}
       {playing && <PlayHud onPause={() => game.setPaused(true)} onDecline={game.declineRevive} />}
       {playing && game.paused && <PauseOverlay muted={muted} onResume={() => game.setPaused(false)} onQuit={game.showStart} onToggleMute={toggleMute} />}
+      <TrainerSetupSheet isOpen={casesOpen} onOpenChange={setCasesOpen} />
       {result && <RunResults result={result} best={best} poolName={game.poolName} onAgain={game.start} onDone={game.showStart} onTrain={train} clean={clean} bottomRef={bottomRef} />}
     </div>
   );

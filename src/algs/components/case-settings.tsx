@@ -1,6 +1,6 @@
 import { Button, ButtonGroup, Checkbox, NumberInput, Select, SelectItem, Skeleton } from "@heroui/react";
 import { useStore } from "@tanstack/react-store";
-import { AlgStore, drillName, endDrill, MAX_CHUNK, setChunkSize, setCurrentSet, setSelectedCases, setShowAlg, setTrainInverses } from "@/algs/logic/alg-store";
+import { AlgStore, drillName, endDrill, MAX_CHUNK, setChunkSize, setCurrentSet, selectAllCases, setSelectedCases, setShowAlg, setTrainInverses } from "@/algs/logic/alg-store";
 import { useCheckbox, CheckboxGroup, Chip, VisuallyHidden, tv } from "@heroui/react";
 import type { CheckboxProps } from "@heroui/react";
 import { Check, X } from "lucide-react";
@@ -73,7 +73,6 @@ export default function CaseSettings() {
 
   const algsLoaded = useStore(AlgStore, state => state.algs.length > 0);
   const trainerLetters = useTrainerLetters();
-  const cases = trainerLetters.map(letter => letter.stored);
 
   return (
     <div className='pt-4 flex flex-col gap-3'>
@@ -115,7 +114,7 @@ export default function CaseSettings() {
           <Button variant="bordered" onPress={() => setSelectedCases([])}>
             Clear
           </Button>
-          <Button variant="solid" onPress={() => setSelectedCases(cases)}>
+          <Button variant="solid" onPress={selectAllCases}>
             Select All
           </Button>
         </ButtonGroup>

@@ -1,7 +1,7 @@
 import { Button, cn, Skeleton, Switch } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { Minus, Plus } from 'lucide-react';
-import { AlgStore, MAX_CHUNK, setChunkSize, setSelectedCases, setTrainInverses } from '@/algs/logic/alg-store';
+import { AlgStore, MAX_CHUNK, setChunkSize, selectAllCases, setSelectedCases, setTrainInverses } from '@/algs/logic/alg-store';
 import { MoveStore, setShowMoves } from '@/algs/logic/use-alg-trainer';
 import { useTrainerLetters } from '@/algs/logic/use-trainer-letters';
 import { haptics } from '@/lib/platform';
@@ -69,7 +69,7 @@ export default function TrainerSetupSheet({ isOpen, onOpenChange }: { isOpen: bo
           <Button variant="bordered" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => setSelectedCases([])}>
             Clear
           </Button>
-          <Button variant="flat" className="h-11 font-semibold" isDisabled={!loaded} onPress={() => setSelectedCases(cases)}>
+          <Button variant="flat" className="h-11 font-semibold" isDisabled={!loaded} onPress={selectAllCases}>
             Select all
           </Button>
         </div>

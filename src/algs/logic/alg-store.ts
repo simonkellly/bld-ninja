@@ -3,6 +3,7 @@ import { getTrainerCases, type TrainerCase } from "@/algs/logic/algs";
 import { ALG_SETS, type AlgSet } from "@/sheets/model/sets";
 import { isCaseSelected, pickSlowCases } from "@/algs/logic/alg-stats";
 import { persistStore, readStorage } from "@/lib/storage";
+import { STORAGE_LETTERS } from "@/lib/cube/letter-scheme";
 
 export type Drill = { label: string; keys: readonly string[]; once: boolean };
 
@@ -61,6 +62,7 @@ const updateAlgs = (patch: Partial<AlgStore>) => AlgStore.setState((prev) => ({ 
 
 export const setShowAlg = (showAlg: boolean) => updateAlgs({ showAlg });
 export const setSelectedCases = (selectedCases: string[]) => updateAlgs({ selectedCases });
+export const selectAllCases = () => updateAlgs({ selectedCases: [...new Set(Object.values(STORAGE_LETTERS))] });
 export const setTrainInverses = (trainInverses: boolean) => updateAlgs({ trainInverses });
 export const setChunkSize = (chunkSize: number) => updateAlgs({ chunkSize: Math.max(1, Math.min(MAX_CHUNK, chunkSize)) });
 
