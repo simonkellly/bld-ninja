@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.simonkellly.bldninja',
+  appId: 'com.bldninja.app',
   appName: 'BLD Ninja',
   webDir: 'dist',
   backgroundColor: '#000000',
