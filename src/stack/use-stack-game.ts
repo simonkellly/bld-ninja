@@ -7,7 +7,7 @@ import { AlgStore, loadAlgs } from '@/algs/logic/alg-store';
 import { executionTime, recordAttempt, recordInverse } from '@/algs/logic/attempts';
 import { useSetAttempts } from '@/algs/logic/use-alg-stats';
 import { useKeyLabel, useTrainerLetters } from '@/algs/logic/use-trainer-letters';
-import { CubeStore } from '@/lib/cube/smart-cube';
+import { subscribeMoves, CubeStore } from '@/lib/cube/smart-cube';
 import { haptics } from '@/lib/platform';
 import { stackAudio } from './audio';
 import { flashWrong, publishHud, resetHud, setResult } from './hud';
@@ -204,10 +204,10 @@ export function useStackGame(canvasRef: RefObject<HTMLCanvasElement | null>) {
   }, [run]);
 
   useEffect(() => {
-    const subscription = cube?.events.moves.subscribe(event => {
+    const subscription = cube && subscribeMoves(event => {
       if (!pausedRef.current) run.push(event);
     });
-    return () => subscription?.unsubscribe();
+    return () => { subscription?.unsubscribe(); };
   }, [cube, run]);
 
   const showStart = useCallback(() => {

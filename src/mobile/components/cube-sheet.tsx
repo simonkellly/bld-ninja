@@ -1,3 +1,4 @@
+import OrientationPicker from '@/components/shared/orientation-picker';
 import { Button, cn, Input, Spinner } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { Bluetooth, Power, RotateCcw, TriangleAlert } from 'lucide-react';
@@ -271,6 +272,7 @@ export default function CubeSheet() {
         <MacPrompt />
         <ConnectedCube />
         {isNative ? <NearbyCubes /> : <WebConnect />}
+        <OrientationPicker />
         <div className="flex flex-col gap-2">
           <span className={sectionLabel}>APPEARANCE</span>
           <Segmented<Appearance>

@@ -1,3 +1,5 @@
+import { FACE_COLOR } from '@/lib/cube/colors';
+import { useOrientation } from '@/lib/cube/orientation';
 import { cn } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { useRef, useState } from 'react';
@@ -19,20 +21,12 @@ const NET: readonly { face: Face; col: number; row: number }[] = [
 const CORNER_SPOTS = [[0, 0], [0, 2], [2, 2], [2, 0]] as const;
 const EDGE_SPOTS = [[0, 1], [1, 2], [2, 1], [1, 0]] as const;
 
-const FACE_COLOR: Record<Face, { tint: string; solid: string; ink: string }> = {
-  U: { tint: 'rgba(161, 161, 170, 0.16)', solid: '#ffffff', ink: '#18181b' },
-  F: { tint: 'rgba(34, 197, 94, 0.22)', solid: '#16a34a', ink: '#ffffff' },
-  R: { tint: 'rgba(239, 68, 68, 0.22)', solid: '#dc2626', ink: '#ffffff' },
-  B: { tint: 'rgba(59, 130, 246, 0.22)', solid: '#2563eb', ink: '#ffffff' },
-  L: { tint: 'rgba(249, 115, 22, 0.24)', solid: '#ea580c', ink: '#ffffff' },
-  D: { tint: 'rgba(250, 204, 21, 0.3)', solid: '#facc15', ink: '#18181b' },
-};
-
 const NET_ORDER: readonly Sticker[] = NET.flatMap(({ face }) => [...FACE_STICKERS[face].corners, ...FACE_STICKERS[face].edges]);
 const BUFFERS = ALG_SETS.map(set => SET_INFO[set].buffer);
 const isOnBuffer = (sticker: Sticker) => BUFFERS.some(buffer => samePiece(buffer, sticker));
 
 export default function LetterSchemeEditor() {
+  const { frame } = useOrientation();
   const scheme = useStore(LetterSchemeStore, state => state.scheme);
   const letters = useLetters();
   const problems = schemeProblems(letters);
@@ -56,7 +50,7 @@ export default function LetterSchemeEditor() {
 
       <div className="grid grid-cols-12 gap-[3px]" style={{ gridTemplateRows: 'repeat(9, minmax(0, 1fr))' }} aria-label="Unfolded cube">
         {NET.map(({ face, col, row }) => {
-          const color = FACE_COLOR[face];
+          const color = FACE_COLOR[frame.of(face)];
           const place = (r: number, c: number) => ({ gridRow: row * 3 + r + 1, gridColumn: col * 3 + c + 1 });
           const stickers = [
             ...FACE_STICKERS[face].corners.map((s, i) => [s, CORNER_SPOTS[i]] as const),

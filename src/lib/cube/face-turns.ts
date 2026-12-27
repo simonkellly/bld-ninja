@@ -117,3 +117,12 @@ export function faceTurns(alg: string): string {
     .map(({ face, amount }) => face + SUFFIX[amount])
     .join(' ');
 }
+
+export function rotatedFrame(rotation: string) {
+  const frame = new Frame();
+  for (const node of Alg.fromString(rotation).childAlgNodes()) {
+    const move = node.as(Move);
+    if (move) frame.rotate(ROTATION_AXIS[move.family], move.amount);
+  }
+  return frame;
+}

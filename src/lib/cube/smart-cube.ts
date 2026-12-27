@@ -1,3 +1,4 @@
+import { OrientationStore } from './orientation';
 import { Store } from '@tanstack/react-store';
 import { KPattern, type KPuzzle } from 'cubing/kpuzzle';
 import { cube3x3x3 } from 'cubing/puzzles';
@@ -13,6 +14,7 @@ import { readStorage, writeStorage } from '@/lib/storage';
 export type CubeStoreType = {
   cube?: SmartCube | null;
   lastMoves?: CubeMoveEvent[];
+  rawPattern?: KPattern;
   kpattern?: KPattern;
   puzzle?: KPuzzle;
   info?: {
@@ -34,11 +36,28 @@ function clearConnection() {
 
 const MAX_LAST_MOVES = 256;
 
-function handleMoveEvent(event: CubeMoveEvent) {
+OrientationStore.subscribe(() => {
+  CubeStore.setState(state => ({
+    ...state,
+    kpattern: state.rawPattern && OrientationStore.state.pattern(state.rawPattern),
+    lastMoves: [],
+  }));
+});
+
+// Share the same event object with history and consumers for execution timing.
+const moveListeners = new Set<(event: CubeMoveEvent) => void>();
+export function subscribeMoves(listener: (event: CubeMoveEvent) => void) {
+  moveListeners.add(listener);
+  return { unsubscribe: () => moveListeners.delete(listener) };
+}
+
+function handleMoveEvent(raw: CubeMoveEvent) {
+  const event = OrientationStore.state.move(raw);
   CubeStore.setState(state => ({
     ...state,
     lastMoves: [...(state.lastMoves ?? []), event].slice(-MAX_LAST_MOVES),
   }));
+  for (const listener of moveListeners) listener(event);
 }
 
 function handleInfoEvent(ev: CubeInfoEvent) {
@@ -65,7 +84,7 @@ export async function refreshCube(cube: SmartCube, onMove: (event: CubeMoveEvent
   const receivedState = new Promise<void>(resolve => {
     resolveState = resolve;
   });
-  const movesSubscription = cube.events.moves.subscribe(onMove);
+  const movesSubscription = cube.events.moves.subscribe(event => onMove(OrientationStore.state.move(event)));
   const stateSubscription = cube.events.state.subscribe({
     next: event => {
       if (refreshing && (event.type === 'status' || event.type === 'freshState')) resolveState();
@@ -145,10 +164,12 @@ export async function connect(options: CubeConnectOptions = {}) {
     CubeStore.setState(() => ({ cube: newConn, lastMoves: [] }));
     subscriptions.push(
       newConn.events.state.subscribe(({ pattern }) => {
+        const rawPattern = new KPattern(puzzle, pattern.patternData);
         CubeStore.setState(state => ({
           ...state,
           puzzle,
-          kpattern: new KPattern(puzzle, pattern.patternData),
+          rawPattern,
+          kpattern: OrientationStore.state.pattern(rawPattern),
         }));
       }),
       newConn.events.info.subscribe(handleInfoEvent),

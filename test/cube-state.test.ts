@@ -1,6 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import * as library from "btcube-web";
-import type { CubeStateEvent, SmartCube } from "btcube-web";
+import { OrientationStore, orientations } from "@/lib/cube/orientation";
+import type { CubeMoveEvent, CubeStateEvent, SmartCube } from "btcube-web";
 import { KPuzzle } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 
@@ -10,6 +11,7 @@ test("connection state can be applied to the app puzzle when the library uses a 
 	const puzzle = await cube3x3x3.kpuzzle();
 	const foreignPuzzle = new KPuzzle(puzzle.definition);
 	const pattern = foreignPuzzle.defaultPattern().applyAlg("R U F");
+	let moveListener: ((event: CubeMoveEvent) => void) | undefined;
 	let stateListener: ((event: CubeStateEvent) => void) | undefined;
 	const inactiveStream = {
 		subscribe: () => ({ unsubscribe: () => undefined }),
@@ -29,7 +31,12 @@ test("connection state can be applied to the app puzzle when the library uses a 
 				},
 			},
 			info: inactiveStream,
-			moves: inactiveStream,
+			moves: {
+				subscribe(listener: (event: CubeMoveEvent) => void) {
+					moveListener = listener;
+					return { unsubscribe: () => { moveListener = undefined; } };
+				},
+			},
 		},
 		commands: { disconnect: async () => undefined },
 	} as unknown as SmartCube;
@@ -37,7 +44,7 @@ test("connection state can be applied to the app puzzle when the library uses a 
 		...libraryExports,
 		connectSmartCube: async () => cube,
 	}));
-	const { connect, CubeStore } = await import("@/lib/cube/smart-cube");
+	const { connect, CubeStore, subscribeMoves, disconnect } = await import("@/lib/cube/smart-cube");
 
 	try {
 		const foreignTransformation = pattern.experimentalToTransformation();
@@ -66,8 +73,24 @@ test("connection state can be applied to the app puzzle when the library uses a 
 				.applyTransformation(transformation);
 			expect(displayed.patternData).toEqual(incoming.patternData);
 		}
+		stateListener?.({ type: "status", pattern });
+		const grip = orientations.find(o => o.top === "D" && o.front === "R")!;
+		OrientationStore.setState(() => grip);
+		expect(CubeStore.state.kpattern?.patternData).toEqual(
+			puzzle.defaultPattern().applyAlg("F D R").patternData,
+		);
+		const moves: CubeMoveEvent[] = [];
+		const subscription = subscribeMoves(event => moves.push(event));
+		moveListener?.({ move: "D'", step: 7 });
+		expect(moves).toEqual([{ move: "U'", step: 7 }]);
+		expect(CubeStore.state.lastMoves?.[0]).toBe(moves[0]);
+		subscription.unsubscribe();
+		OrientationStore.setState(() => orientations[0]);
+		expect(CubeStore.state.kpattern?.patternData).toEqual(pattern.patternData);
+		expect(CubeStore.state.lastMoves).toEqual([]);
 	} finally {
-		if (CubeStore.state.cube) await connect();
+		OrientationStore.setState(() => orientations[0]);
+		await disconnect();
 		mock.module("btcube-web", () => libraryExports);
 	}
 });

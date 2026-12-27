@@ -3,7 +3,7 @@ import type { KPuzzle, KTransformation } from 'cubing/kpuzzle';
 import { cube3x3x3 } from 'cubing/puzzles';
 import commutator from '@/lib/vendor/commutator';
 
-const ALG_TYPES = ['Edge', 'Corner', 'Twist', 'Flip', '2E2C', 'Unknown'] as const;
+export const ALG_TYPES = ['Edge', 'Corner', 'Twist', 'Flip', '2E2C', 'Unknown'] as const;
 
 export type AlgType = (typeof ALG_TYPES)[number];
 

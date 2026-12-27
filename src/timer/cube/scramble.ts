@@ -4,32 +4,8 @@ import { cube3x3x3 } from 'cubing/puzzles';
 import { experimentalSolve3x3x3IgnoringCenters } from 'cubing/search';
 import { removeRotations } from '@/timer/cube/solution-parser';
 
-// Every whole-cube orientation except the starting one, grouped by the face that ends up on U.
-export const possibleRotations = [
-  'y',
-  'y2',
-  "y'",
-  'z2',
-  'z2 y',
-  'z2 y2',
-  "z2 y'",
-  'x',
-  'x y',
-  'x y2',
-  "x y'",
-  "x'",
-  "x' y",
-  "x' y2",
-  "x' y'",
-  'z',
-  'z y',
-  'z y2',
-  "z y'",
-  "z'",
-  "z' y",
-  "z' y2",
-  "z' y'",
-];
+import { possibleRotations } from '@/lib/cube/rotations';
+export { possibleRotations };
 
 const moveForRotation: Record<string, string> = {
   x: 'L',

@@ -1,3 +1,4 @@
+import { useOrientation } from '@/lib/cube/orientation';
 import { TwistyPlayer } from 'cubing/twisty';
 import { useEffect, useRef, useState } from 'react';
 import cubeImage from '/cube-colors.png';
@@ -12,6 +13,7 @@ export default function DrawScramble({
   scramble: string;
   reverse?: boolean;
 }) {
+  const { rotation } = useOrientation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<TwistyPlayer | null>(null);
 
@@ -42,8 +44,10 @@ export default function DrawScramble({
   useEffect(() => {
     if (!player) return;
 
+    player.experimentalSetupAlg = rotation;
+    player.timestamp = 'opposite-anchor';
     player.alg = scramble;
-  }, [player, scramble]);
+  }, [player, scramble, rotation]);
 
   const classes = cn('flex', className);
   return <div className={classes} ref={containerRef} />;

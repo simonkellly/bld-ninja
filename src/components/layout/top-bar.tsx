@@ -1,6 +1,8 @@
+import OrientationPicker from '@/components/shared/orientation-picker';
 import { connect, disconnect, reset, CubeStore } from "@/lib/cube/smart-cube";
 import type { NavbarProps } from "@heroui/react";
 import {
+  Popover, PopoverTrigger, PopoverContent,
   Navbar,
   NavbarBrand,
   NavbarContent,
@@ -16,7 +18,7 @@ import {
 import { useTheme } from "@heroui/use-theme";
 import { useLocation } from "@tanstack/react-router";
 import { useStore } from "@tanstack/react-store";
-import { Bluetooth, BluetoothConnected, Moon, Sun, RotateCcw, Power } from "lucide-react";
+import { Box, Bluetooth, BluetoothConnected, Moon, Sun, RotateCcw, Power } from "lucide-react";
 
 function ThemeButton() {
   const { theme, setTheme } = useTheme();
@@ -144,6 +146,18 @@ export default function Component(props: NavbarProps) {
             </NavbarItem>
           );
         })}
+        <NavbarItem>
+          <Popover placement="bottom-end">
+            <PopoverTrigger>
+              <Button isIconOnly radius="full" variant="flat" aria-label="Cube orientation" title="Cube orientation">
+                <Box className="h-4 w-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-4">
+              <OrientationPicker />
+            </PopoverContent>
+          </Popover>
+        </NavbarItem>
         <CubeButton />
       </NavbarContent>
     </Navbar>

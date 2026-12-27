@@ -1,3 +1,4 @@
+import SolveFiles from '@/timer/components/solve-files';
 import { Button, ButtonGroup, Divider, ModalBody, Modal, ModalContent, ModalFooter, Popover, PopoverContent, PopoverTrigger, useDisclosure, ModalHeader, Input, Select, SelectItem } from "@heroui/react";
 import { SessionStore, createSession, setActiveSession, deleteSession, archiveSession, isArchiveSession, isReservedSessionName } from "../logic/session-store";
 import { useStore } from "@tanstack/react-store";
@@ -118,7 +119,7 @@ export default function SessionManager() {
       </PopoverTrigger>
       <PopoverContent title="Session Manager">
         {(titleProps) => (
-          <div className="px-1 py-2 w-80">
+          <div className="px-1 py-2 w-80 max-h-[75dvh] overflow-y-auto">
             <h3 className="text-small font-bold" {...titleProps}>
               Session Manager
             </h3>
@@ -155,6 +156,8 @@ export default function SessionManager() {
            }}>
             Create Session
            </Button>
+           <Divider className="my-3" />
+           <SolveFiles />
            <CreateSessionModal isOpen={isCreateOpen} onOpenChange={onCreateOpenChange} />
 
           </div>

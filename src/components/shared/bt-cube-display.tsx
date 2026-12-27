@@ -1,3 +1,4 @@
+import { useOrientation } from '@/lib/cube/orientation';
 import { useStore } from '@tanstack/react-store';
 import { TwistyPlayer } from 'cubing/twisty';
 import type { KPattern } from 'cubing/kpuzzle';
@@ -10,6 +11,7 @@ export default function BTCubeDisplay({ className }: { className: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<TwistyPlayer | null>(null);
 
+  const orientation = useOrientation();
   const cube = useStore(CubeStore, state => state.cube);
 
   useEffect(() => {
@@ -44,15 +46,15 @@ export default function BTCubeDisplay({ className }: { className: string }) {
     player.alg = '';
     let displayedPattern: KPattern | undefined;
     const updatePattern = () => {
-      const pattern = CubeStore.state.kpattern;
+      const pattern = CubeStore.state.rawPattern;
       if (!pattern || pattern === displayedPattern) return;
       displayedPattern = pattern;
-      const transformation = pattern.experimentalToTransformation();
+      const transformation = pattern.applyAlg(orientation.rotation).experimentalToTransformation();
       if (transformation) player.experimentalModel.setupTransformation.set(transformation);
     };
     updatePattern();
     return CubeStore.subscribe(updatePattern);
-  }, [player, cube]);
+  }, [player, cube, orientation]);
 
   const classes = cn('flex', className);
 

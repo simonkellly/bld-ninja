@@ -1,3 +1,4 @@
+import SolveFiles from '@/timer/components/solve-files';
 import { Button, Input } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -155,6 +156,7 @@ export default function SessionsSheet() {
             />
           ))}
         </div>
+        <SolveFiles />
         <CreateSession />
       </div>
     </Sheet>

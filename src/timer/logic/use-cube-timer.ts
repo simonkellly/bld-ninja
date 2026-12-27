@@ -1,3 +1,4 @@
+import { useOrientation } from '@/lib/cube/orientation';
 import { useStore } from '@tanstack/react-store';
 import { randomScrambleForEvent } from 'cubing/scramble';
 import { type CubeMoveEvent, interpolateMoves, now } from 'btcube-web';
@@ -8,7 +9,7 @@ import {
   getRandomRotation,
   solveRotation,
 } from '@/timer/cube/scramble';
-import { CubeStore, refreshCube } from '@/lib/cube/smart-cube';
+import { subscribeMoves, CubeStore, refreshCube } from '@/lib/cube/smart-cube';
 import { shouldIgnoreEvent } from '@/lib/ui/keyboard';
 import { TimerStore } from './timer-store';
 import { SessionStore } from './session-store';
@@ -21,12 +22,15 @@ export type TimerState = (typeof TIMER_STATES)[number];
 
 export const HOLD_DOWN_TIME = 300;
 
+let scrambleRequest = 0;
 async function updateScrambleFromCubeState(scramble: string, rotation: string) {
+  const request = ++scrambleRequest;
   const { rotationlessScramble, rotationMove } = await adjustScramble(
     scramble,
     rotation,
     CubeStore.state.kpattern
   );
+  if (request !== scrambleRequest) return;
 
   TimerStore.setState(state => ({
     ...state,
@@ -140,6 +144,14 @@ export default function useCubeTimer() {
     setPhase(next);
   }, []);
 
+  const solveInProgress = phase !== 'INACTIVE' || analyzing;
+  useEffect(() => {
+    if (!solveInProgress) return;
+    TimerStore.setState(prev => ({ ...prev, solveInProgress: true }));
+    return () => TimerStore.setState(prev => ({ ...prev, solveInProgress: false }));
+  }, [solveInProgress]);
+
+  const orientation = useOrientation();
   const cube = useStore(CubeStore, state => state.cube);
 
   const startSolve = useCallback(() => {
@@ -153,6 +165,7 @@ export default function useCubeTimer() {
   const finishSolve = useCallback(async () => {
     if (!activeSession) return;
     const endTime = stopwatch.getElapsedRunningTime();
+    setAnalyzing(true);
 
     const cube = CubeStore.state.cube;
     if (cube) {
@@ -168,7 +181,6 @@ export default function useCubeTimer() {
     );
 
     const nowTime = now();
-    setAnalyzing(true);
     const solve = {
       sessionId: activeSession.id ?? -1,
       timestamp: Date.now(),
@@ -287,7 +299,7 @@ export default function useCubeTimer() {
 
   useEffect(() => {
     let lastStep = -1;
-    const subscription = cube?.events.moves.subscribe(
+    const subscription = cube && subscribeMoves(
       (event: CubeMoveEvent) => {
         const step = event.step ?? 0;
         const wrapped = lastStep === 255 && step === 0;
@@ -317,7 +329,7 @@ export default function useCubeTimer() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, [cube, stopwatch]);
+  }, [cube, stopwatch, orientation]);
 
   useEffect(() => {
     if (!TimerStore.state.originalScramble) void newScramble();

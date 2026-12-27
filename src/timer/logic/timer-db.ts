@@ -2,7 +2,7 @@ import Dexie, { type EntityTable } from "dexie";
 import type { AlgType } from "../cube/solution-parser";
 import { trackChanges } from "@/lib/db-cache";
 
-const SOLVE_STATES = ['SOLVED', 'DNF', 'PLUS_TWO'] as const;
+export const SOLVE_STATES = ['SOLVED', 'DNF', 'PLUS_TWO'] as const;
 type SolveState = (typeof SOLVE_STATES)[number];
 
 export const TIMER_MODES = ['3BLD', 'Edges', 'Corners'] as const;
@@ -15,7 +15,7 @@ export interface Session {
   type: TimerMode;
 }
 
-const FACE_TURNS = ["U", "U'", "R", "R'", "F", "F'", "L", "L'", "B", "B'", "D", "D'"] as const;
+export const FACE_TURNS = ["U", "U'", "R", "R'", "F", "F'", "L", "L'", "B", "B'", "D", "D'"] as const;
 type FaceTurn = (typeof FACE_TURNS)[number];
 
 export const isFaceTurn = (move: string): move is FaceTurn => FACE_TURNS.some(turn => turn === move);
@@ -25,31 +25,35 @@ export interface Move {
   timestamp: number;
 }
 
-export type AlgIssue =
-  | 'NONE'
-  | 'One Move'
-  | 'Inverse'
-  | 'Alg Order'
-  | 'Wrong Target'
-  | 'Wrong Sticker'
-  | 'Wrong Alg'
-  | 'Extra Alg'
-  | 'Bad Execution';
+export const ALG_ISSUES = [
+  'NONE',
+  'One Move',
+  'Inverse',
+  'Alg Order',
+  'Wrong Target',
+  'Wrong Sticker',
+  'Wrong Alg',
+  'Extra Alg',
+  'Bad Execution',
+] as const;
+export type AlgIssue = (typeof ALG_ISSUES)[number];
 
-export type DnfReason =
-  | 'Unknown'
-  | 'Flips/Twists'
-  | 'One Move'
-  | 'Inverse'
-  | 'Alg Order'
-  | 'Wrong Target'
-  | 'Wrong Sticker'
-  | 'Wrong Alg'
-  | 'Missed Alg'
-  | 'Extra Alg'
-  | 'Bad Execution'
-  | 'Parity'
-  | 'Multiple Mistakes';
+export const DNF_REASONS = [
+  'Unknown',
+  'Flips/Twists',
+  'One Move',
+  'Inverse',
+  'Alg Order',
+  'Wrong Target',
+  'Wrong Sticker',
+  'Wrong Alg',
+  'Missed Alg',
+  'Extra Alg',
+  'Bad Execution',
+  'Parity',
+  'Multiple Mistakes',
+] as const;
+export type DnfReason = (typeof DNF_REASONS)[number];
 
 export type Comm = {
   alg: string;

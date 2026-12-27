@@ -33,6 +33,7 @@
         "recharts": "^3.6.0",
         "tailwindcss": "^4.1.18",
         "three": "^0.170.0",
+        "zod": "^3.25.76",
       },
       "devDependencies": {
         "@capacitor/cli": "^9.1.0",
@@ -43,6 +44,7 @@
         "@types/react-dom": "^19.2.3",
         "@types/three": "^0.169.0",
         "@vitejs/plugin-react-swc": "^3.11.0",
+        "fake-indexeddb": "^6.2.9",
         "globals": "^16.5.0",
         "typescript": "~5.8.3",
         "vite": "^7.3.0",
@@ -889,6 +891,8 @@
     "esprima": ["esprima@4.0.1", "", { "bin": { "esparse": "./bin/esparse.js", "esvalidate": "./bin/esvalidate.js" } }, "sha512-eGuFFw7Upda+g4p+QHvnW0RyTX/SVeJBDM/gCtMARO0cLuT2HcEKnTPvhjV6aGeqrCB/sbNop0Kszm0jsaWU4A=="],
 
     "eventemitter3": ["eventemitter3@5.0.1", "", {}, "sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA=="],
+
+    "fake-indexeddb": ["fake-indexeddb@6.2.9", "", {}, "sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg=="],
 
     "fd-slicer": ["fd-slicer@1.1.0", "", { "dependencies": { "pend": "~1.2.0" } }, "sha512-cE1qsB/VwyQozZ+q1dGxR8LBYNZeofhEdUNGSMbQD3Gw2lAzX9Zb3uIU6Ebc/Fmyjo9AWWfnn0AUCHqtevs/8g=="],
 

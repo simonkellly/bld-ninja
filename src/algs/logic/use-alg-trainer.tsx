@@ -1,4 +1,5 @@
-import { CubeStore } from "@/lib/cube/smart-cube";
+import { useOrientation } from '@/lib/cube/orientation';
+import { subscribeMoves, CubeStore } from "@/lib/cube/smart-cube";
 import { useStore } from "@tanstack/react-store";
 import type { CubeMoveEvent } from "btcube-web";
 import { useCallback, useEffect, useRef } from "react";
@@ -102,6 +103,7 @@ export function retryAlg() {
 }
 
 export function useAlgTrainer() {
+  const orientation = useOrientation();
   const cube = useStore(CubeStore, state => state.cube);
 
   const caseKeys = useStore(AlgStore, state => state.algs.map(alg => alg.key).join());
@@ -122,10 +124,10 @@ export function useAlgTrainer() {
   const currentAlgIdx = useStore(AlgStore, state => state.currentAlgIdx);
   useEffect(() => {
     MoveStore.setState((prev) => ({ ...prev, moves: [] }));
-  }, [currentAlgs, currentAlgIdx]);
+  }, [currentAlgs, currentAlgIdx, orientation]);
 
   useEffect(() => {
-    const subscription = cube?.events.moves.subscribe(
+    const subscription = cube && subscribeMoves(
       (event: CubeMoveEvent) => {
         const newMoves = [...MoveStore.state.moves, event];
         MoveStore.setState((prev) => ({ ...prev, moves: newMoves }));

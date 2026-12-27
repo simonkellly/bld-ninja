@@ -8,7 +8,7 @@ import { timerDb } from "./timer-db";
 export function useSessionResults() {
   const currentSession = useStore(SessionStore, state => state.activeSession);
   const results = useLiveQuery(
-    () => timerDb.solves.where('sessionId').equals(currentSession?.id ?? '').toArray(),
+    () => timerDb.solves.where('sessionId').equals(currentSession?.id ?? '').sortBy('timestamp'),
     [currentSession?.id]
   );
 

@@ -60,6 +60,16 @@ To run tests:
 bun test
 ```
 
+## Moving timer history between builds
+
+1. In the source app, open **Timer → Sessions → Solve data** by tapping the session name. Choose **Back up JSON**. On iOS, save to **iCloud Drive** or another location outside the app. In a browser, keep the downloaded file.
+2. Before replacing the development build, choose **Restore JSON** in that build and select the saved file. Check the date and counts, then tap **Cancel**. Keep the file until you have verified the transfer.
+3. In the destination build, choose **Restore JSON**, select that file and tap **Import solves**. Check the import summary and session counts. Both builds need the backup feature.
+
+The versioned JSON contains timer sessions, archives, scrambles, results, move timestamps and analysis. Imports match sessions by name and mode. They preserve existing results and skip solves with the same timestamp, mode, scramble and elapsed time, even if a solve has since been archived. A failed database import rolls back the entire merge.
+
+Backups are manual, unencrypted files. They exclude trainer attempts, algorithm sheets, cube connections and preferences. **Export CSV** creates a spreadsheet summary with raw times in milliseconds and a separate result column for penalties. Only JSON supports restore.
+
 ## iOS app
 
 Safari has no Web Bluetooth, so the iOS version is a native app built with [Capacitor](https://capacitorjs.com).

@@ -1,6 +1,7 @@
 import { Store } from '@tanstack/react-store';
 
 export const TimerStore = new Store({
+  solveInProgress: false,
   scramble: '',
   solvedRotation: '',
   originalScramble: '',

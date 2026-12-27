@@ -1,3 +1,4 @@
+import { useOrientation } from '@/lib/cube/orientation';
 import BTCubeDisplay from "@/components/shared/bt-cube-display";
 import { Card, CardBody } from "@heroui/react";
 import { TwistyPlayer } from 'cubing/twisty';
@@ -15,6 +16,7 @@ export function DrawLiveMoves({
   className: string;
   moves: CubeMoveEvent[];
 }) {
+  const { rotation } = useOrientation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [player, setPlayer] = useState<TwistyPlayer | null>(null);
 
@@ -46,8 +48,10 @@ export function DrawLiveMoves({
   useEffect(() => {
     if (!player) return;
 
+    player.experimentalSetupAlg = rotation;
+    player.timestamp = 'opposite-anchor';
     player.alg = moves.map(m => m.move).join(" ");
-  }, [player, moves]);
+  }, [player, moves, rotation]);
 
   const classes = cn('flex', className);
   return <div className={classes} ref={containerRef} />;

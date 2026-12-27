@@ -1,3 +1,4 @@
+import OrientationPicker from '@/components/shared/orientation-picker';
 import { Switch } from '@heroui/react';
 import { useStore } from '@tanstack/react-store';
 import { setIncludeDefaults, SheetSettingsStore } from '../sheet-settings';
@@ -11,6 +12,7 @@ export default function SheetSettingsPanel() {
         <span className="text-[15px] font-semibold">Show default algs</span>
         <Switch aria-label="Show default algs" size="sm" isSelected={showDefaults} onValueChange={setIncludeDefaults} />
       </label>
+      <OrientationPicker />
       <section className="flex flex-col gap-3" aria-label="Letter scheme">
         <h3 className="text-[15px] font-bold">Letter scheme</h3>
         <LetterSchemeEditor />

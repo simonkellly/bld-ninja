@@ -40,7 +40,8 @@
     "react-use-precision-timer": "^3.5.6",
     "recharts": "^3.6.0",
     "tailwindcss": "^4.1.18",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.0",
@@ -51,6 +52,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.169.0",
     "@vitejs/plugin-react-swc": "^3.11.0",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^16.5.0",
     "typescript": "~5.8.3",
     "vite": "^7.3.0"
