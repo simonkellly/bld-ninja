@@ -19,7 +19,9 @@ type HapticsModule = typeof import('@capacitor/haptics');
 
 async function withHaptics(run: (module: HapticsModule) => Promise<void>) {
   if (!isNative) return;
-  await run(await import('@capacitor/haptics')).catch(() => undefined);
+  // Vite reads `(await import(...)).catch` as a named import and tree-shakes Haptics away, so keep the module in a variable.
+  const module = await import('@capacitor/haptics');
+  await run(module).catch(() => undefined);
 }
 
 export const haptics = {
